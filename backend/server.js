@@ -7,24 +7,33 @@ import projectRoutes from "./routes/projects.js";
 
 dotenv.config();
 
-// Connexion MongoDB
-// connectDB();
 
-const app = express();
+async function startServer() {
+  try {
+    await connectDB();
 
-// Middlewares
-app.use(cors());
-app.use(express.json());
+    const app = express();
 
-// Routes principales
-app.use("/api/auth", authRoutes);
-app.use("/api/projects", projectRoutes);
+    // Middlewares
+    app.use(cors());
+    app.use(express.json());
 
-// Route de test
-app.get("/", (req, res) => {
-  res.send("🚀 Backend CDP is running successfully!");
-});
+    // Routes principales
+    app.use("/api/auth", authRoutes);
+    app.use("/api/projects", projectRoutes);
 
-// Lancement serveur
-const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => console.log(`✅ Server running on port ${PORT}`));
+    // Route de test
+    app.get("/", (req, res) => {
+      res.send("Backend CDP is running successfully!");
+    });
+
+    // Lancement serveur
+    const PORT = process.env.PORT;
+    app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+  } catch (error) {
+    console.error('Failed to start server:', error);
+    process.exit(1);
+  }
+}
+
+startServer();
