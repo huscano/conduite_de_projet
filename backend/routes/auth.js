@@ -1,6 +1,7 @@
 import express from "express";
 import bcrypt from "bcrypt";
 import User from "../models/User.js";
+import jwt from "jsonwebtoken";
 
 const router = express.Router();
 
@@ -48,6 +49,23 @@ router.post("/register", async (req, res) => {
 
     res.status(500).json({ error: "Erreur serveur" });
   }
+
+  const token = jwt.sign(
+  { id: newUser._id, email: newUser.email },
+  process.env.JWT_SECRET,
+  { expiresIn: "1h" }
+  );
+
+  res.status(201).json({
+    message: "Utilisateur créé avec succès ✅",
+    user: {
+      id: newUser._id,
+      nom: newUser.nom,
+      prenom: newUser.prenom,
+      email: newUser.email,
+    },
+    token, // on renvoie aussi le token
+  });
 });
 
 // Route GET /api/users (pour debug)
