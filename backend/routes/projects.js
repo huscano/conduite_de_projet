@@ -41,10 +41,12 @@ router.post("/", auth, async (req, res) => {
   }
 });
 
-// Get project by id
+// Get project by id (populate admin + members)
 router.get('/:id', async (req, res) => {
   try {
-    const project = await Project.findById(req.params.id).populate('adminId', 'name email');
+    const project = await Project.findById(req.params.id)
+      .populate('adminId', 'name email')
+      .populate('members', 'name email');
     if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
     res.json(project);
   } catch (error) {
