@@ -1,5 +1,7 @@
 
 <template>
+			<Navbar />
+
 	<div class="my-projects">
 		<div class="header">
 			<h1>Mes projets</h1>
@@ -23,6 +25,9 @@
 <script setup>
 import { ref, onMounted } from 'vue';
 import axios from 'axios';
+
+import Navbar from '../components/Navbar.vue';
+
 
 const projects = ref([]);
 const loading = ref(false);

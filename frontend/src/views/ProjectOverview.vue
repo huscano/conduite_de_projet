@@ -1,4 +1,6 @@
 <template>
+  		<Navbar />
+
   <div class="project-overview">
   <div v-if="loading">Chargement du projet...</div>
   <div v-else-if="error" class="error">{{ error }}</div>
@@ -28,6 +30,9 @@
 import { ref, computed, onMounted } from 'vue';
 import axios from 'axios';
 import { useRoute } from 'vue-router';
+
+import Navbar from '../components/Navbar.vue';
+
 
 const route = useRoute();
 const project = ref(null);

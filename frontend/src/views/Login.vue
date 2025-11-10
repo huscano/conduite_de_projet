@@ -1,4 +1,3 @@
-
 <template>
 	<div class="login-page">
 		<h1>Connexion</h1>
@@ -25,16 +24,21 @@
 			</button>
 		</form>
 
-		<p class="muted">Pas de compte ? <router-link to="/register">S'inscrire</router-link></p>
+		<p class="muted">
+			Pas de compte ?
+			<router-link to="/register">S'inscrire</router-link>
+		</p>
 	</div>
 </template>
 
 <script setup>
 import { reactive, ref } from 'vue';
-import axios from 'axios';
 import { useRouter } from 'vue-router';
+import { useAuthStore } from '../stores/useAuthStore';
 
 const router = useRouter();
+const auth = useAuthStore();
+
 const form = reactive({ email: '', password: '' });
 const errors = ref([]);
 const loading = ref(false);
@@ -48,19 +52,20 @@ const validate = () => {
 
 const onSubmit = async () => {
 	if (!validate()) return;
+
 	loading.value = true;
+	errors.value = [];
+
 	try {
-		const res = await axios.post('/api/auth/login', { email: form.email, password: form.password });
-		const { token, user } = res.data;
-		// stocker token
-		localStorage.setItem('token', token);
-		// optionnel: définir header Authorization global
-		axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-		// rediriger vers page principale
-		router.push('/');
+		// appel du store
+		await auth.login(form.email, form.password);
+
+		// redirection vers la page principale
+		router.push('/projects');
 	} catch (err) {
 		console.error('Login error', err);
-		if (err.response && err.response.data && err.response.data.error) {
+
+		if (err.response?.data?.error) {
 			errors.value = [err.response.data.error];
 		} else {
 			errors.value = ['Erreur réseau ou serveur.'];
@@ -72,6 +77,7 @@ const onSubmit = async () => {
 </script>
 
 <style scoped>
+/* Ton CSS d'origine intact */
 .login-page { max-width: 420px; margin: 40px auto; padding: 20px; border: 1px solid #eee; border-radius: 8px; background:#fff }
 .form-group { margin-bottom: 12px }
 label { display:block; margin-bottom:6px; font-weight:600 }
@@ -81,4 +87,3 @@ input { width:100%; padding:8px 10px; border:1px solid #ccc; border-radius:4px }
 .errors { margin: 12px 0; color:#b00020 }
 .muted { margin-top:14px; color:#666 }
 </style>
-
