@@ -1,7 +1,7 @@
-import mongoose from "mongoose";
+import mongoose from 'mongoose';
 
 const memberSchema = new mongoose.Schema({
-  userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+  user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   role: {
     type: String,
     enum: ["Admin", "Modérateur", "Collaborateur"],
@@ -17,6 +17,6 @@ const projectSchema = new mongoose.Schema({
   dateCreation: { type: Date, default: Date.now },
 });
 
-const Project = mongoose.model("Project", projectSchema);
+const Project = mongoose.model('Project', projectSchema);
 
 export default Project;
