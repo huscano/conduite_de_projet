@@ -27,6 +27,12 @@ async function startServer() {
       res.send("Backend CDP is running successfully!");
     });
 
+
+   app.use((req, res) => {
+    res.status(404).json({ error: 'Route non trouvée' });
+  });
+
+
     // Lancement serveur
     const PORT = process.env.PORT;
     app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
