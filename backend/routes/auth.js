@@ -10,21 +10,21 @@ router.post("/register", async (req, res) => {
   try {
     const { nom, prenom, email, password } = req.body;
 
-    // Vérification des champs requis
+    // Verify required fields
     if (!nom || !prenom || !email || !password) {
       return res.status(400).json({ error: "Tous les champs sont obligatoires" });
     }
 
-    // Vérifier si l'email existe déjà
+    // Verify if the email already exists
     const existingUser = await User.findOne({ email });
     if (existingUser) {
       return res.status(409).json({ error: "Cet email est déjà utilisé" });
     }
 
-    // Hash du mot de passe
+    // Hash the password
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // Création du nouvel utilisateur
+    // Creation of the new user
     const newUser = new User({
       nom,
       prenom,
@@ -34,7 +34,7 @@ router.post("/register", async (req, res) => {
 
     await newUser.save();
 
-    // Réponse JSON
+    // JSON response
     res.status(201).json({
       message: "Utilisateur créé avec succès ✅",
       user: { id: newUser._id, nom: newUser.nom, prenom: newUser.prenom, email: newUser.email },
@@ -42,7 +42,7 @@ router.post("/register", async (req, res) => {
   } catch (error) {
     console.error("Erreur lors de la création de l'utilisateur:", error);
 
-    // Gestion spécifique erreur doublon Mongo (code 11000)
+    // Specific error handling for Mongo duplicate key (code 11000)
     if (error.code === 11000) {
       return res.status(409).json({ error: "Cet email est déjà utilisé" });
     }
@@ -64,14 +64,14 @@ router.post("/register", async (req, res) => {
       prenom: newUser.prenom,
       email: newUser.email,
     },
-    token, // on renvoie aussi le token
+    token, // send also the token
   });
 });
 
 // Route GET /api/users (pour debug)
 router.get("/users", async (req, res) => {
   try {
-    const users = await User.find().select("-password"); // masque le mot de passe
+    const users = await User.find().select("-password"); // mask the password
     res.status(200).json(users);
   } catch (error) {
     res.status(500).json({ error: "Erreur serveur" });

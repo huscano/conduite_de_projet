@@ -77,7 +77,7 @@ function isModerator(project, userId) {
   );
 }
 
-// Ajouter un membre (admin uniquement)
+// Add a member (admin only)
 router.post('/:id/add-member', auth, async (req, res) => {
   try {
     const { email, role } = req.body;
@@ -108,7 +108,7 @@ router.post('/:id/add-member', auth, async (req, res) => {
     if (requesterIsAdmin && allowedRoles.includes(role)) {
       finalRole = role;
     }
-    // modérateur ne peut attribuer qu'un Collaborateur
+    // Make sure the moderator can only assign a Collaborator
     project.membres.push({ user: userToAdd._id, role: finalRole });
     await project.save();
 
@@ -123,7 +123,7 @@ router.post('/:id/add-member', auth, async (req, res) => {
   }
 });
 
-// Changer rôle d'un membre (Admin uniquement)
+// Change role of a member (Admin only)
 router.patch('/:id/member-role', auth, async (req, res) => {
   try {
     const { memberId, role } = req.body;
@@ -138,7 +138,7 @@ router.patch('/:id/member-role', auth, async (req, res) => {
       return res.status(403).json({ error: 'Accès refusé: admin requis' });
     }
 
-    // interdire de changer le rôle de l'admin
+    // Prevent changing the role of the admin
     if (memberId.toString() === project.adminId.toString()) {
       return res.status(400).json({ error: "Impossible de modifier le rôle de l'admin" });
     }
@@ -160,7 +160,7 @@ router.patch('/:id/member-role', auth, async (req, res) => {
   }
 });
 
-// Définir son propre job [Product Owner | Developper | Manager]
+// Define their own job [Product Owner | Developper | Manager]
 router.patch('/:id/set-job', auth, async (req, res) => {
   try {
     const { job } = req.body;
@@ -172,7 +172,7 @@ router.patch('/:id/set-job', auth, async (req, res) => {
     const project = await Project.findById(req.params.id);
     if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
 
-    // L’utilisateur ne peut modifier que son propre job
+    // Make sure the user can only modify their own job
     const member = (project.membres || []).find(m => m.user.toString() === req.user.id.toString());
     if (!member) return res.status(403).json({ error: 'Accès refusé: non membre du projet' });
 
@@ -199,19 +199,25 @@ router.post('/:id/issues', auth, async (req, res) => {
     const project = await Project.findById(req.params.id);
     if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
 
-    // Vérifier que l'utilisateur est Product Owner du projet
+    // Make sure the user is the Product Owner of the project
     const requesterMember = (project.membres || []).find(m => m.user.toString() === req.user.id.toString());
     if (!requesterMember || requesterMember.job !== 'Product Owner') {
       return res.status(403).json({ error: 'Accès refusé: Product Owner requis' });
     }
 
-    // Générer un issueId auto-incrémenté par projet
+    // Make sure there are no duplicate titles in the same project
+    const duplicate = await UserStory.findOne({ projectId: project._id, title: title.trim() });
+    if (duplicate) {
+      return res.status(409).json({ error: 'Une User Story avec ce titre existe déjà pour ce projet.' });
+    }
+
+    // Generate an auto-incrementing issueId per project
     const last = await UserStory.find({ projectId: project._id }).sort({ issueId: -1 }).limit(1);
     const nextIssueId = (last.length && last[0].issueId) ? last[0].issueId + 1 : 1;
 
     const newUS = new UserStory({
       issueId: nextIssueId,
-      title,
+      title: title.trim(),
       description,
       priority,
       status: 'Open',
@@ -230,7 +236,26 @@ router.post('/:id/issues', auth, async (req, res) => {
   }
 });
 
-// Supprimer un membre (admin uniquement)
+// GET all User Stories for a project (members only)
+router.get('/:id/issues', auth, async (req, res) => {
+  try {
+    const project = await Project.findById(req.params.id);
+    if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
+
+    const isMember = project.adminId.toString() === req.user.id.toString()
+      || (project.membres || []).some(m => m.user.toString() === req.user.id.toString());
+
+    if (!isMember) return res.status(403).json({ error: "Accès refusé: membre du projet requis" });
+
+    const issues = await UserStory.find({ projectId: project._id }).sort({ issueId: 1 });
+    res.json(issues);
+  } catch (error) {
+    console.error('Erreur get user stories:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// Delete a member (admin only)
 router.delete('/:id/remove-member/:userId', auth, async (req, res) => {
   try {
     const { id, userId } = req.params;
@@ -273,7 +298,7 @@ router.delete('/:id/issues/:issueId', auth, async (req, res) => {
     const project = await Project.findById(req.params.id);
     if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
 
-    // Vérifier que l'utilisateur est Product Owner du projet
+    // Make sure the user is the Product Owner of the project
     const requesterMember = (project.membres || []).find(m => m.user.toString() === req.user.id.toString());
     if (!requesterMember || requesterMember.job !== 'Product Owner') {
       return res.status(403).json({ error: 'Accès refusé: Product Owner requis' });

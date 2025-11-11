@@ -12,6 +12,7 @@ const userStorySchema = new mongoose.Schema({
 });
 
 userStorySchema.index({ projectId: 1, issueId: 1 }, { unique: true });
+userStorySchema.index({ projectId: 1, title: 1 }, { unique: true });
 
 const UserStory = mongoose.model('UserStory', userStorySchema);
 
