@@ -7,6 +7,11 @@ const memberSchema = new mongoose.Schema({
     enum: ["Admin", "Modérateur", "Collaborateur"],
     default: "Collaborateur",
   },
+  job: {
+    type: String,
+    enum: ['Product Owner', 'Developper', 'Manager'],
+    required: false
+  },
 });
 
 const projectSchema = new mongoose.Schema({

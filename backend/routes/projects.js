@@ -122,7 +122,7 @@ router.post('/:id/add-member', auth, async (req, res) => {
   }
 });
 
-// PATCH changer rôle d'un membre (Admin uniquement)
+// Changer rôle d'un membre (Admin uniquement)
 router.patch('/:id/member-role', auth, async (req, res) => {
   try {
     const { memberId, role } = req.body;
@@ -155,6 +155,36 @@ router.patch('/:id/member-role', auth, async (req, res) => {
     res.json(populated);
   } catch (e) {
     console.error('Erreur member-role:', e);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// Définir son propre job [Product Owner | Developper | Manager]
+router.patch('/:id/set-job', auth, async (req, res) => {
+  try {
+    const { job } = req.body;
+    const allowedJobs = ['Product Owner', 'Developper', 'Manager'];
+    if (!job || !allowedJobs.includes(job)) {
+      return res.status(400).json({ error: 'Job invalide. Valeurs: Product Owner | Developper | Manager' });
+    }
+
+    const project = await Project.findById(req.params.id);
+    if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
+
+    // L’utilisateur ne peut modifier que son propre job
+    const member = (project.membres || []).find(m => m.user.toString() === req.user.id.toString());
+    if (!member) return res.status(403).json({ error: 'Accès refusé: non membre du projet' });
+
+    member.job = job;
+    await project.save();
+
+    const populated = await Project.findById(project._id)
+      .populate('adminId', 'nom prenom email')
+      .populate('membres.user', 'nom prenom email');
+
+    res.json(populated);
+  } catch (error) {
+    console.error('Erreur set-job:', error);
     res.status(500).json({ error: 'Erreur serveur' });
   }
 });
