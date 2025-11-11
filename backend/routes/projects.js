@@ -66,6 +66,16 @@ router.get('/:id', async (req, res) => {
   }
 });
 
+// helper permissions
+function isAdmin(project, userId) {
+  return project.adminId.toString() === userId.toString();
+}
+function isModerator(project, userId) {
+  return (project.membres || []).some(m =>
+    m.user.toString() === userId.toString() && m.role === 'Modérateur'
+  );
+}
+
 // Ajouter un membre (admin uniquement)
 router.post('/:id/add-member', auth, async (req, res) => {
   try {
@@ -75,30 +85,30 @@ router.post('/:id/add-member', auth, async (req, res) => {
     const project = await Project.findById(req.params.id);
     if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
 
-    // Vérif permissions: seul l'admin du projet
-    if (project.adminId.toString() !== req.user.id) {
-      return res.status(403).json({ error: 'Accès refusé: admin requis' });
+    const requesterIsAdmin = isAdmin(project, req.user.id);
+    const requesterIsModerator = isModerator(project, req.user.id);
+
+    if (!requesterIsAdmin && !requesterIsModerator) {
+      return res.status(403).json({ error: 'Accès refusé: admin ou modérateur requis' });
     }
 
     const userToAdd = await User.findOne({ email });
     if (!userToAdd) return res.status(404).json({ error: "Utilisateur à ajouter introuvable" });
 
-    // Empêcher doublons et ajout de l'admin comme membre
     if (userToAdd._id.toString() === project.adminId.toString()) {
-      return res.status(400).json({ error: "L'admin est déjà rattaché au projet" });
-    }
-    const alreadyMember = (project.membres || []).some(
-      (m) => m.user.toString() === userToAdd._id.toString()
-    );
-    if (alreadyMember) {
-      return res.status(409).json({ error: "L'utilisateur est déjà membre du projet" });
+      return res.status(400).json({ error: "L'admin est déjà dans le projet" });
     }
 
-    const allowedRoles = ['Modérateur', 'Collaborateur', 'Admin'];
-    const memberRole = allowedRoles.includes(role) ? role : 'Collaborateur';
+    const already = (project.membres || []).some(m => m.user.toString() === userToAdd._id.toString());
+    if (already) return res.status(409).json({ error: "Déjà membre" });
 
-    project.membres = project.membres || [];
-    project.membres.push({ user: userToAdd._id, role: memberRole });
+    const allowedRoles = ['Modérateur', 'Collaborateur'];
+    let finalRole = 'Collaborateur';
+    if (requesterIsAdmin && allowedRoles.includes(role)) {
+      finalRole = role;
+    }
+    // modérateur ne peut attribuer qu'un Collaborateur
+    project.membres.push({ user: userToAdd._id, role: finalRole });
     await project.save();
 
     const populated = await Project.findById(project._id)
@@ -112,32 +122,65 @@ router.post('/:id/add-member', auth, async (req, res) => {
   }
 });
 
+// PATCH changer rôle d'un membre (Admin uniquement)
+router.patch('/:id/member-role', auth, async (req, res) => {
+  try {
+    const { memberId, role } = req.body;
+    const allowed = ['Modérateur', 'Collaborateur'];
+    if (!memberId || !role) return res.status(400).json({ error: 'memberId et role requis' });
+    if (!allowed.includes(role)) return res.status(400).json({ error: 'Rôle invalide' });
+
+    const project = await Project.findById(req.params.id);
+    if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
+
+    if (!isAdmin(project, req.user.id)) {
+      return res.status(403).json({ error: 'Accès refusé: admin requis' });
+    }
+
+    // interdire de changer le rôle de l'admin
+    if (memberId.toString() === project.adminId.toString()) {
+      return res.status(400).json({ error: "Impossible de modifier le rôle de l'admin" });
+    }
+
+    const member = (project.membres || []).find(m => m.user.toString() === memberId.toString());
+    if (!member) return res.status(404).json({ error: 'Membre introuvable' });
+
+    member.role = role;
+    await project.save();
+
+    const populated = await Project.findById(project._id)
+      .populate('adminId', 'nom prenom email')
+      .populate('membres.user', 'nom prenom email');
+
+    res.json(populated);
+  } catch (e) {
+    console.error('Erreur member-role:', e);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
 // Supprimer un membre (admin uniquement)
 router.delete('/:id/remove-member/:userId', auth, async (req, res) => {
   try {
     const { id, userId } = req.params;
-
     const project = await Project.findById(id);
     if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
 
-    // Vérif permissions: seul l'admin du projet
-    if (project.adminId.toString() !== req.user.id) {
-      return res.status(403).json({ error: 'Accès refusé: admin requis' });
+    const requesterIsAdmin = isAdmin(project, req.user.id);
+    const requesterIsModerator = isModerator(project, req.user.id);
+
+    if (!requesterIsAdmin && !requesterIsModerator) {
+      return res.status(403).json({ error: 'Accès refusé: admin ou modérateur requis' });
     }
 
-    // Interdire suppression de l'admin
     if (userId.toString() === project.adminId.toString()) {
-      return res.status(400).json({ error: "Impossible de supprimer l'admin du projet" });
+      return res.status(400).json({ error: "Impossible de supprimer l'admin" });
     }
 
-    const before = project.membres?.length || 0;
-    project.membres = (project.membres || []).filter(
-      (m) => m.user.toString() !== userId.toString()
-    );
-    const after = project.membres.length;
-
-    if (before === after) {
-      return res.status(404).json({ error: 'Membre introuvable dans ce projet' });
+    const beforeLen = project.membres.length;
+    project.membres = project.membres.filter(m => m.user.toString() !== userId.toString());
+    if (beforeLen === project.membres.length) {
+      return res.status(404).json({ error: 'Membre introuvable' });
     }
 
     await project.save();
@@ -146,7 +189,7 @@ router.delete('/:id/remove-member/:userId', auth, async (req, res) => {
       .populate('adminId', 'nom prenom email')
       .populate('membres.user', 'nom prenom email');
 
-    res.status(200).json(populated);
+    res.json(populated);
   } catch (error) {
     console.error('Erreur remove-member:', error);
     res.status(500).json({ error: 'Erreur serveur' });
