@@ -66,7 +66,92 @@ router.get('/:id', async (req, res) => {
   }
 });
 
+// Ajouter un membre (admin uniquement)
+router.post('/:id/add-member', auth, async (req, res) => {
+  try {
+    const { email, role } = req.body;
+    if (!email) return res.status(400).json({ error: "Email du membre requis" });
 
+    const project = await Project.findById(req.params.id);
+    if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
+
+    // Vérif permissions: seul l'admin du projet
+    if (project.adminId.toString() !== req.user.id) {
+      return res.status(403).json({ error: 'Accès refusé: admin requis' });
+    }
+
+    const userToAdd = await User.findOne({ email });
+    if (!userToAdd) return res.status(404).json({ error: "Utilisateur à ajouter introuvable" });
+
+    // Empêcher doublons et ajout de l'admin comme membre
+    if (userToAdd._id.toString() === project.adminId.toString()) {
+      return res.status(400).json({ error: "L'admin est déjà rattaché au projet" });
+    }
+    const alreadyMember = (project.membres || []).some(
+      (m) => m.user.toString() === userToAdd._id.toString()
+    );
+    if (alreadyMember) {
+      return res.status(409).json({ error: "L'utilisateur est déjà membre du projet" });
+    }
+
+    const allowedRoles = ['Modérateur', 'Collaborateur', 'Admin'];
+    const memberRole = allowedRoles.includes(role) ? role : 'Collaborateur';
+
+    project.membres = project.membres || [];
+    project.membres.push({ user: userToAdd._id, role: memberRole });
+    await project.save();
+
+    const populated = await Project.findById(project._id)
+      .populate('adminId', 'nom prenom email')
+      .populate('membres.user', 'nom prenom email');
+
+    res.status(200).json(populated);
+  } catch (error) {
+    console.error('Erreur add-member:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// Supprimer un membre (admin uniquement)
+router.delete('/:id/remove-member/:userId', auth, async (req, res) => {
+  try {
+    const { id, userId } = req.params;
+
+    const project = await Project.findById(id);
+    if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
+
+    // Vérif permissions: seul l'admin du projet
+    if (project.adminId.toString() !== req.user.id) {
+      return res.status(403).json({ error: 'Accès refusé: admin requis' });
+    }
+
+    // Interdire suppression de l'admin
+    if (userId.toString() === project.adminId.toString()) {
+      return res.status(400).json({ error: "Impossible de supprimer l'admin du projet" });
+    }
+
+    const before = project.membres?.length || 0;
+    project.membres = (project.membres || []).filter(
+      (m) => m.user.toString() !== userId.toString()
+    );
+    const after = project.membres.length;
+
+    if (before === after) {
+      return res.status(404).json({ error: 'Membre introuvable dans ce projet' });
+    }
+
+    await project.save();
+
+    const populated = await Project.findById(project._id)
+      .populate('adminId', 'nom prenom email')
+      .populate('membres.user', 'nom prenom email');
+
+    res.status(200).json(populated);
+  } catch (error) {
+    console.error('Erreur remove-member:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
 
 
 export default router;
