@@ -1,6 +1,7 @@
 import express from "express";
 import Project from "../models/Project.js";
 import User from "../models/User.js";
+import UserStory from "../models/UserStory.js";
 import authMiddleware from "../middleware/authMiddleware.js";
 import auth from "../middleware/auth.js";
 
@@ -189,6 +190,46 @@ router.patch('/:id/set-job', auth, async (req, res) => {
   }
 });
 
+// Create a new User Story for a project (Product Owner only)
+router.post('/:id/issues', auth, async (req, res) => {
+  try {
+    const { title, description = '', priority = 'Medium' } = req.body;
+    if (!title) return res.status(400).json({ error: 'Title requis' });
+
+    const project = await Project.findById(req.params.id);
+    if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
+
+    // Vérifier que l'utilisateur est Product Owner du projet
+    const requesterMember = (project.membres || []).find(m => m.user.toString() === req.user.id.toString());
+    if (!requesterMember || requesterMember.job !== 'Product Owner') {
+      return res.status(403).json({ error: 'Accès refusé: Product Owner requis' });
+    }
+
+    // Générer un issueId auto-incrémenté par projet
+    const last = await UserStory.find({ projectId: project._id }).sort({ issueId: -1 }).limit(1);
+    const nextIssueId = (last.length && last[0].issueId) ? last[0].issueId + 1 : 1;
+
+    const newUS = new UserStory({
+      issueId: nextIssueId,
+      title,
+      description,
+      priority,
+      status: 'Open',
+      projectId: project._id,
+      createdBy: req.user.id
+    });
+
+    await newUS.save();
+    res.status(201).json(newUS);
+  } catch (error) {
+    console.error('Erreur create user story:', error);
+    if (error.code === 11000) {
+      return res.status(409).json({ error: 'Conflit d\'ID issue, réessayez' });
+    }
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
 // Supprimer un membre (admin uniquement)
 router.delete('/:id/remove-member/:userId', auth, async (req, res) => {
   try {
@@ -226,5 +267,29 @@ router.delete('/:id/remove-member/:userId', auth, async (req, res) => {
   }
 });
 
+// Delete a User Story (Product Owner only)
+router.delete('/:id/issues/:issueId', auth, async (req, res) => {
+  try {
+    const project = await Project.findById(req.params.id);
+    if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
+
+    // Vérifier que l'utilisateur est Product Owner du projet
+    const requesterMember = (project.membres || []).find(m => m.user.toString() === req.user.id.toString());
+    if (!requesterMember || requesterMember.job !== 'Product Owner') {
+      return res.status(403).json({ error: 'Accès refusé: Product Owner requis' });
+    }
+
+    const issueId = Number(req.params.issueId);
+    if (Number.isNaN(issueId)) return res.status(400).json({ error: 'issueId invalide' });
+
+    const deleted = await UserStory.findOneAndDelete({ projectId: project._id, issueId });
+    if (!deleted) return res.status(404).json({ error: 'User Story introuvable' });
+
+    res.status(200).json({ message: 'User Story supprimée', deleted });
+  } catch (error) {
+    console.error('Erreur delete user story:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
 
 export default router;
