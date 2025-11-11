@@ -4,8 +4,13 @@
 
     <form @submit.prevent="onSubmit" class="form">
       <div class="form-group">
-        <label for="name">Nom</label>
-        <input id="name" v-model="form.name" type="text" required />
+        <label for="last_name">Nom</label>
+        <input id="last_name" v-model="form.last_name" type="text" required />
+      </div>
+
+      <div class="form-group">
+        <label for="first_name">Prénom</label>
+        <input id="first_name" v-model="form.first_name" type="text" required />
       </div>
 
       <div class="form-group">
@@ -46,7 +51,8 @@ import axios from 'axios';
 const router = useRouter();
 
 const form = reactive({
-  name: '',
+  last_name: '',
+  first_name: '',
   email: '',
   password: '',
   confirmPassword: ''
@@ -58,7 +64,8 @@ const loading = ref(false);
 const validate = () => {
   errors.value = [];
 
-  if (!form.name.trim()) errors.value.push('Le nom est requis.');
+  if (!form.last_name.trim()) errors.value.push('Le nom est requis.');
+  if (!form.first_name.trim()) errors.value.push('Le prénom est requis.');
 
   const emailRe = /^(([^<>()[\]\\.,;:\s@"]+(\.[^<>()[\]\\.,;:\s@"]+)*)|(".+"))@(([^<>()[\]\\.,;:\s@"]+\.)+[^<>()[\]\\.,;:\s@"]{2,})$/i;
   if (!emailRe.test(form.email)) errors.value.push("L'email n'est pas valide.");
@@ -76,7 +83,8 @@ const onSubmit = async () => {
   try {
     // envoi au backend (route /api/auth/register)
     const payload = {
-      name: form.name,
+      nom: form.last_name,
+      prenom: form.first_name,
       email: form.email,
       password: form.password
     };
