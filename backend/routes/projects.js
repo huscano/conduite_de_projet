@@ -7,13 +7,22 @@ import auth from "../middleware/auth.js";
 
 const router = express.Router();
 
-// List projects for the authenticated user
+// List projects for the authenticated user (admin or membre)
 router.get("/", auth, async (req, res) => {
   try {
     const userId = req.user && req.user.id;
     if (!userId) return res.status(401).json({ error: 'Utilisateur non authentifié' });
 
-    const projects = await Project.find({ $or: [{ adminId: userId }, { members: userId }] }).sort({ createdAt: -1 });
+    const projects = await Project.find({
+      $or: [
+        { adminId: userId },
+        { 'membres.user': userId }
+      ]
+    })
+      .populate('adminId', 'nom prenom email')
+      .populate('membres.user', 'nom prenom email')
+      .sort({ dateCreation: -1 });
+
     res.json(projects);
   } catch (error) {
     console.error('Erreur list projects:', error);
@@ -76,7 +85,7 @@ function isModerator(project, userId) {
   );
 }
 
-// Ajouter un membre (admin uniquement)
+// Add a member (admin or modérateur)
 router.post('/:id/add-member', auth, async (req, res) => {
   try {
     const { email, role } = req.body;
@@ -87,14 +96,12 @@ router.post('/:id/add-member', auth, async (req, res) => {
 
     const requesterIsAdmin = isAdmin(project, req.user.id);
     const requesterIsModerator = isModerator(project, req.user.id);
-
     if (!requesterIsAdmin && !requesterIsModerator) {
       return res.status(403).json({ error: 'Accès refusé: admin ou modérateur requis' });
     }
 
     const userToAdd = await User.findOne({ email });
     if (!userToAdd) return res.status(404).json({ error: "Utilisateur à ajouter introuvable" });
-
     if (userToAdd._id.toString() === project.adminId.toString()) {
       return res.status(400).json({ error: "L'admin est déjà dans le projet" });
     }
@@ -104,10 +111,8 @@ router.post('/:id/add-member', auth, async (req, res) => {
 
     const allowedRoles = ['Modérateur', 'Collaborateur'];
     let finalRole = 'Collaborateur';
-    if (requesterIsAdmin && allowedRoles.includes(role)) {
-      finalRole = role;
-    }
-    // modérateur ne peut attribuer qu'un Collaborateur
+    if (requesterIsAdmin && allowedRoles.includes(role)) finalRole = role;
+
     project.membres.push({ user: userToAdd._id, role: finalRole });
     await project.save();
 
