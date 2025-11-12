@@ -83,8 +83,8 @@ const onSubmit = async () => {
   try {
     // envoi au backend (route /api/auth/register)
     const payload = {
-      last_name: form.last_name,
-      first_name: form.first_name,
+      nom: form.last_name,
+      prenom: form.first_name,
       email: form.email,
       password: form.password
     };
