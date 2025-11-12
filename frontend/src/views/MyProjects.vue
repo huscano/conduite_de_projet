@@ -14,11 +14,9 @@
 
 		<ul v-if="!loading && projects.length" class="projects-list">
 			<li v-for="p in projects" :key="p._id" class="project-item">
-				<router-link :to="`/projects/${p._id}`">
-				<h3>{{ p.name }}</h3>
+				<h3><router-link :to="`/projects/${p._id}`">{{ p.nom }}</router-link></h3>
 				<p class="desc">{{ p.description }}</p>
-				<small>Admin: {{ p.adminId?.name || p.adminId }}</small>
-				</router-link>
+				<small>Admin: {{ p.adminId?.nom || p.adminId?.email }}</small>
 			</li>
 		</ul>
 	</div>
