@@ -4,7 +4,11 @@
 
     <form @submit.prevent="onSubmit" class="form">
       <div class="form-group">
+<<<<<<< HEAD
         <label for="last_name">Nom</label>
+=======
+                <label for="last_name">Nom</label>
+>>>>>>> US5_6_backend
         <input id="last_name" v-model="form.last_name" type="text" required />
       </div>
 
