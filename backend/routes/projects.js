@@ -226,7 +226,9 @@ router.post('/:id/issues', auth, async (req, res) => {
     });
 
     await newUS.save();
-    res.status(201).json(newUS);
+    // populate createdBy so frontend can display email/name
+    const populated = await UserStory.findById(newUS._id).populate('createdBy', 'email firstName lastName');
+    res.status(201).json(populated);
   } catch (error) {
     console.error('Erreur create user story:', error);
     if (error.code === 11000) {
@@ -247,7 +249,7 @@ router.get('/:id/issues', auth, async (req, res) => {
 
     if (!isMember) return res.status(403).json({ error: "Accès refusé: membre du projet requis" });
 
-    const issues = await UserStory.find({ projectId: project._id }).sort({ issueId: 1 });
+    const issues = await UserStory.find({ projectId: project._id }).sort({ issueId: 1 }).populate('createdBy', 'email firstName lastName');
     res.json(issues);
   } catch (error) {
     console.error('Erreur get user stories:', error);
