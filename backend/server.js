@@ -7,39 +7,32 @@ import projectRoutes from "./routes/projects.js";
 
 dotenv.config();
 
+export async function createApp() {
+  await connectDB();
 
-async function startServer() {
-  try {
-    await connectDB();
+  const app = express();
 
-    const app = express();
+  app.use(cors());
+  app.use(express.json());
 
-    // Middlewares
-    app.use(cors());
-    app.use(express.json());
+  app.use("/api/auth", authRoutes);
+  app.use("/api/projects", projectRoutes);
 
-    // Main routes
-    app.use("/api/auth", authRoutes);
-    app.use("/api/projects", projectRoutes);
-
-    // Test route
-    app.get("/", (req, res) => {
-      res.send("Backend CDP is running successfully!");
-    });
-
-
-   app.use((req, res) => {
-    res.status(404).json({ error: 'Route non trouvée' });
+  app.get("/", (req, res) => {
+    res.send("Backend CDP is running successfully!");
   });
 
+  app.use((req, res) => {
+    res.status(404).json({ error: "Route non trouvée" });
+  });
 
-    // Start server
-    const PORT = process.env.PORT;
-    app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
-  } catch (error) {
-    console.error('Failed to start server:', error);
-    process.exit(1);
-  }
+  return app;
 }
 
-startServer();
+// Start only if called normally (pas en test)
+if (process.env.NODE_ENV !== "test") {
+  createApp().then(app => {
+    const PORT = process.env.PORT;
+    app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+  });
+}
