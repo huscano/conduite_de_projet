@@ -2,6 +2,8 @@ import express from "express";
 import Project from "../models/Project.js";
 import User from "../models/User.js";
 import UserStory from "../models/UserStory.js";
+import Sprint from "../models/Sprint.js";
+import Task from "../models/Task.js";
 import authMiddleware from "../middleware/authMiddleware.js";
 import auth from "../middleware/auth.js";
 
@@ -264,6 +266,87 @@ router.get('/:id/issues', auth, async (req, res) => {
   }
 });
 
+// Create a new Sprint for a project (Product Owner only)
+router.post('/:id/sprints', auth, async (req, res) => {
+  try {
+    const { name, description = '', userStories = [], status = 'Planned' } = req.body;
+    if (!name) return res.status(400).json({ error: 'Le nom du sprint est requis' });
+
+    const project = await Project.findById(req.params.id);
+    if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
+
+    // Check Product Owner
+    const requesterMember = (project.membres || []).find(m => m.user.toString() === req.user.id.toString());
+    if (!requesterMember || requesterMember.job !== 'Product Owner') {
+      return res.status(403).json({ error: 'Accès refusé: Product Owner requis' });
+    }
+
+    // Generate an auto-incrementing sprintId per project
+    const last = await Sprint.find({ projectId: project._id }).sort({ sprintId: -1 }).limit(1);
+    const nextSprintId = (last.length && last[0].sprintId) ? last[0].sprintId + 1 : 1;
+
+    const newSprint = new Sprint({
+      sprintId: nextSprintId,
+      name: name.trim(),
+      description,
+      userStories: Array.isArray(userStories) ? userStories : [],
+      projectId: project._id,
+      status
+    });
+
+    await newSprint.save();
+
+    res.status(201).json(newSprint);
+  } catch (error) {
+    console.error('Erreur create sprint:', error);
+    if (error.code === 11000) return res.status(409).json({ error: 'Conflit d\'ID sprint, réessayez' });
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// GET all Sprints for a project (members only)
+router.get('/:id/sprints', auth, async (req, res) => {
+  try {
+    const project = await Project.findById(req.params.id);
+    if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
+
+    const isMember = project.adminId.toString() === req.user.id.toString()
+      || (project.membres || []).some(m => m.user.toString() === req.user.id.toString());
+
+    if (!isMember) return res.status(403).json({ error: 'Accès refusé: membre du projet requis' });
+
+    const sprints = await Sprint.find({ projectId: project._id }).sort({ sprintId: 1 });
+    res.json(sprints);
+  } catch (error) {
+    console.error('Erreur get sprints:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// Delete a sprint (Product Owner only)
+router.delete('/:id/sprints/:sprintId', auth, async (req, res) => {
+  try {
+    const project = await Project.findById(req.params.id);
+    if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
+
+    const requesterMember = (project.membres || []).find(m => m.user.toString() === req.user.id.toString());
+    if (!requesterMember || requesterMember.job !== 'Product Owner') {
+      return res.status(403).json({ error: 'Accès refusé: Product Owner requis' });
+    }
+
+    const sprintIdNum = Number(req.params.sprintId);
+    if (Number.isNaN(sprintIdNum)) return res.status(400).json({ error: 'sprintId invalide' });
+
+    const deleted = await Sprint.findOneAndDelete({ projectId: project._id, sprintId: sprintIdNum });
+    if (!deleted) return res.status(404).json({ error: 'Sprint introuvable' });
+
+    res.json({ message: 'Sprint supprimé', deleted });
+  } catch (error) {
+    console.error('Erreur delete sprint:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
 // Delete a member (admin only)
 router.delete('/:id/remove-member/:userId', auth, async (req, res) => {
   try {
@@ -322,6 +405,92 @@ router.delete('/:id/issues/:issueId', auth, async (req, res) => {
     res.status(200).json({ message: 'User Story supprimée', deleted });
   } catch (error) {
     console.error('Erreur delete user story:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// Create a Task for a project (Product Owner only)
+router.post('/:id/tasks', auth, async (req, res) => {
+  try {
+    const { title, description = '', userStoryId } = req.body;
+    if (!title || !userStoryId) return res.status(400).json({ error: 'title et userStoryId requis' });
+
+    const project = await Project.findById(req.params.id);
+    if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
+
+    // Check Product Owner
+    const requesterMember = (project.membres || []).find(m => m.user.toString() === req.user.id.toString());
+    if (!requesterMember || requesterMember.job !== 'Product Owner') {
+      return res.status(403).json({ error: 'Accès refusé: Product Owner requis' });
+    }
+
+    // Verify the User Story exists for this project (by issueId)
+    const us = await UserStory.findOne({ projectId: project._id, issueId: Number(userStoryId) });
+    if (!us) return res.status(404).json({ error: 'User Story associée introuvable' });
+
+    // Generate auto-increment taskId per project
+    const last = await Task.find({ projectId: project._id }).sort({ taskId: -1 }).limit(1);
+    const nextTaskId = (last.length && last[0].taskId) ? last[0].taskId + 1 : 1;
+
+    const newTask = new Task({
+      taskId: nextTaskId,
+      title: title.trim(),
+      description,
+      userStoryId: Number(userStoryId),
+      projectId: project._id,
+      createdBy: req.user.id
+    });
+
+    await newTask.save();
+    // Populate createdBy so frontend can display email/name
+    const populated = await Task.findById(newTask._id).populate('createdBy', 'email firstName lastName');
+    res.status(201).json(populated);
+  } catch (error) {
+    console.error('Erreur create task:', error);
+    if (error.code === 11000) return res.status(409).json({ error: 'Conflit d\'ID task, réessayez' });
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// GET all Tasks for a project (members only)
+router.get('/:id/tasks', auth, async (req, res) => {
+  try {
+    const project = await Project.findById(req.params.id);
+    if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
+
+    const isMember = project.adminId.toString() === req.user.id.toString()
+      || (project.membres || []).some(m => m.user.toString() === req.user.id.toString());
+
+    if (!isMember) return res.status(403).json({ error: 'Accès refusé: membre du projet requis' });
+
+    const tasks = await Task.find({ projectId: project._id }).sort({ userStoryId: 1, taskId: 1 }).populate('createdBy', 'email firstName lastName');
+    res.json(tasks);
+  } catch (error) {
+    console.error('Erreur get tasks:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// Delete a Task (Product Owner only)
+router.delete('/:id/tasks/:taskId', auth, async (req, res) => {
+  try {
+    const project = await Project.findById(req.params.id);
+    if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
+
+    const requesterMember = (project.membres || []).find(m => m.user.toString() === req.user.id.toString());
+    if (!requesterMember || requesterMember.job !== 'Product Owner') {
+      return res.status(403).json({ error: 'Accès refusé: Product Owner requis' });
+    }
+
+    const taskIdNum = Number(req.params.taskId);
+    if (Number.isNaN(taskIdNum)) return res.status(400).json({ error: 'taskId invalide' });
+
+    const deleted = await Task.findOneAndDelete({ projectId: project._id, taskId: taskIdNum });
+    if (!deleted) return res.status(404).json({ error: 'Tâche introuvable' });
+
+    res.json({ message: 'Tâche supprimée', deleted });
+  } catch (error) {
+    console.error('Erreur delete task:', error);
     res.status(500).json({ error: 'Erreur serveur' });
   }
 });
