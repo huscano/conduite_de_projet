@@ -1,16 +1,13 @@
 import { MongoMemoryServer } from "mongodb-memory-server";
 import mongoose from "mongoose";
+import connectDB from "../config/db.js";
 
 let mongo;
 
 before(async () => {
   mongo = await MongoMemoryServer.create();
   const uri = mongo.getUri();
-
-  await mongoose.connect(uri, {
-    useNewUrlParser: true,
-    useUnifiedTopology: true,
-  });
+  await connectDB(uri);
 });
 
 after(async () => {

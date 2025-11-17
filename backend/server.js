@@ -8,7 +8,10 @@ import projectRoutes from "./routes/projects.js";
 dotenv.config();
 
 export async function createApp() {
-  await connectDB();
+  if (process.env.NODE_ENV !== "test") {
+    await connectDB(); // utilisation du MONGO_URI réel seulement en dev/prod
+  }
+
 
   const app = express();
 

@@ -5,7 +5,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "NODE_ENV=test mocha --timeout 10000 --require tests/setup.js",
+    "test": "NODE_ENV=test mocha --timeout 10000 --file tests/global-setup.js \"tests/**/*.test.js\"",
     "start": "node server.js",
     "dev": "nodemon server.js"
   },
