@@ -6,6 +6,7 @@ import Login from '../views/Login.vue';
 import MyProjects from '../views/MyProjects.vue';
 import NewProject from '../views/NewProject.vue';
 import ProjectOverview from '../views/ProjectOverview.vue';
+import Issues from '../views/Issues.vue';
 
 const routes = [
   { path: '/register', name: 'Register', component: Register },
@@ -22,6 +23,9 @@ const routes = [
   { path: '/projects', name: 'MyProjects', component: MyProjects, meta: { requiresAuth: true } },
   { path: '/projects/new', name: 'NewProject', component: NewProject, meta: { requiresAuth: true } },
   { path: '/projects/:id', name: 'ProjectOverview', component: ProjectOverview, props: true, meta: { requiresAuth: true } }
+  ,
+  { path: '/issues', name: 'Issues', component: Issues },
+  { path: '/projects/:id/issues', name: 'ProjectIssues', component: Issues, props: true }
 ];
 
 const router = createRouter({
