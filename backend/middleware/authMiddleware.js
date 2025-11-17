@@ -1,7 +1,7 @@
 import jwt from "jsonwebtoken";
 
 const authMiddleware = (req, res, next) => {
-  // Récupération du token depuis le header Authorization
+  // Retrieve the token from the Authorization header
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
@@ -11,10 +11,10 @@ const authMiddleware = (req, res, next) => {
   const token = authHeader.split(" ")[1];
 
   try {
-    // Vérifie et décode le token
+    // Verify and decode the token
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-    // Stocke l’utilisateur dans la requête
+    // Store the user in the request
     req.user = decoded;
     next();
   } catch (error) {

@@ -18,11 +18,11 @@ async function startServer() {
     app.use(cors());
     app.use(express.json());
 
-    // Routes principales
+    // Main routes
     app.use("/api/auth", authRoutes);
     app.use("/api/projects", projectRoutes);
 
-    // Route de test
+    // Test route
     app.get("/", (req, res) => {
       res.send("Backend CDP is running successfully!");
     });
@@ -33,7 +33,7 @@ async function startServer() {
   });
 
 
-    // Lancement serveur
+    // Start server
     const PORT = process.env.PORT;
     app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
   } catch (error) {
