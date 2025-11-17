@@ -7,39 +7,35 @@ import projectRoutes from "./routes/projects.js";
 
 dotenv.config();
 
-
-async function startServer() {
-  try {
-    await connectDB();
-
-    const app = express();
-
-    // Middlewares
-    app.use(cors());
-    app.use(express.json());
-
-    // Main routes
-    app.use("/api/auth", authRoutes);
-    app.use("/api/projects", projectRoutes);
-
-    // Test route
-    app.get("/", (req, res) => {
-      res.send("Backend CDP is running successfully!");
-    });
+export async function createApp() {
+  if (process.env.NODE_ENV !== "test") {
+    await connectDB(); // utilisation du MONGO_URI réel seulement en dev/prod
+  }
 
 
-   app.use((req, res) => {
-    res.status(404).json({ error: 'Route non trouvée' });
+  const app = express();
+
+  app.use(cors());
+  app.use(express.json());
+
+  app.use("/api/auth", authRoutes);
+  app.use("/api/projects", projectRoutes);
+
+  app.get("/", (req, res) => {
+    res.send("Backend CDP is running successfully!");
   });
 
+  app.use((req, res) => {
+    res.status(404).json({ error: "Route non trouvée" });
+  });
 
-    // Start server
-    const PORT = process.env.PORT;
-    app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
-  } catch (error) {
-    console.error('Failed to start server:', error);
-    process.exit(1);
-  }
+  return app;
 }
 
-startServer();
+// Start only if called normally (pas en test)
+if (process.env.NODE_ENV !== "test") {
+  createApp().then(app => {
+    const PORT = process.env.PORT;
+    app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+  });
+}
