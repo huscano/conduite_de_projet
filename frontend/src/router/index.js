@@ -8,6 +8,7 @@ import NewProject from '../views/NewProject.vue';
 import ProjectOverview from '../views/ProjectOverview.vue';
 import Issues from '../views/Issues.vue';
 import Sprints from '../views/Sprints.vue';
+import Tasks from '../views/Tasks.vue';
 
 const routes = [
   { path: '/register', name: 'Register', component: Register },
@@ -28,6 +29,7 @@ const routes = [
   { path: '/issues', name: 'Issues', component: Issues },
   { path: '/projects/:id/issues', name: 'ProjectIssues', component: Issues, props: true }
   ,{ path: '/projects/:id/sprints', name: 'ProjectSprints', component: Sprints, props: true, meta: { requiresAuth: true } }
+  ,{ path: '/projects/:id/tasks', name: 'ProjectTasks', component: Tasks, props: true, meta: { requiresAuth: true } }
 ];
 
 const router = createRouter({
