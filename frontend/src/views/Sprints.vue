@@ -1,38 +1,17 @@
 <template>
   <div class="sprints-page">
     <div class="header">
-      <h1>Sprints</h1>
-      <button class="btn" @click="showForm = !showForm">Nouveau Sprint</button>
+      <div class="header-left">
+        <h1>Sprints</h1>
+        <router-link v-if="projectId" :to="`/projects/${projectId}`" class="btn-link small">← Retour au projet</router-link>
+      </div>
+      <div class="header-actions">
+        <button class="btn" @click="openModal">Nouveau Sprint</button>
+      </div>
     </div>
 
-    <div v-if="showForm" class="new-sprint-form">
-      <form @submit.prevent="createSprint">
-        <div class="form-group">
-          <label for="name">Nom</label>
-          <input id="name" v-model="form.name" required />
-        </div>
-        <div class="form-group">
-          <label for="desc">Description</label>
-          <textarea id="desc" v-model="form.description" rows="3"></textarea>
-        </div>
-
-        <div class="form-group">
-          <label>Selectionner des US</label>
-          <div class="us-list">
-            <label v-for="iss in issues" :key="iss._id || iss.issueId" class="us-item">
-              <input type="checkbox" :value="getIssueId(iss)" v-model="form.userStories" />
-              <span>{{ getIssueId(iss) }} - {{ iss.title }}</span>
-            </label>
-          </div>
-        </div>
-
-        <div class="actions">
-          <button class="btn primary" type="submit">Créer Sprint</button>
-          <button type="button" class="btn" @click="cancel">Annuler</button>
-        </div>
-      </form>
-      <div v-if="formError" class="error">{{ formError }}</div>
-    </div>
+    <DetailSprintModal v-if="showDetailModal" :sprint="detailSprint" @close="closeDetailModal" />
+    <EditSprintModal v-if="showEditModal" :projectId="projectId" :sprint="editingSprint" @updated="onUpdated" @cancel="closeEditModal" />
 
     <div v-if="loading" class="loader">Chargement des sprints...</div>
     <div v-if="error" class="error">{{ error }}</div>
@@ -42,10 +21,9 @@
         <tr>
           <th>ID</th>
           <th>Nom</th>
-          <th>Desc</th>
+          <th>Description</th>
           <th>US (id)</th>
-          <th>Date</th>
-          <th>Status</th>
+          <th>Statut</th>
           <th>Actions</th>
         </tr>
       </thead>
@@ -60,10 +38,11 @@
             </template>
             <span v-else>-</span>
           </td>
-          <td>{{ formatDate(s.createdAt) }}</td>
           <td>{{ s.status }}</td>
           <td>
-            <button class="small-btn" @click="deleteSprint(s)">Supprimer</button>
+            <button class="small-btn details-btn" @click="viewDetails(s)">Détails</button>
+            <button v-if="canEdit()" class="small-btn edit-btn" @click="editSprint(s)">Modifier</button>
+            <button v-if="canDelete()" class="small-btn delete-btn" @click="deleteSprint(s)">Supprimer</button>
           </td>
         </tr>
       </tbody>
@@ -77,21 +56,40 @@
 import { ref, onMounted } from 'vue';
 import axios from 'axios';
 import { useRoute, useRouter } from 'vue-router';
+import DetailSprintModal from '../components/DetailSprintModal.vue';
+import EditSprintModal from '../components/EditSprintModal.vue';
 
 const route = useRoute();
 const router = useRouter();
 const projectId = route.params.id || null;
 
 const sprints = ref([]);
-const issues = ref([]);
 const loading = ref(false);
 const error = ref('');
-const showForm = ref(false);
-const formError = ref('');
+const showDetailModal = ref(false);
+const detailSprint = ref(null);
+const showEditModal = ref(false);
+const editingSprint = ref(null);
 
-const form = ref({ name: '', description: '', userStories: [] });
+const currentUser = ref(null);
+const isProductOwner = ref(false);
 
-const getIssueId = (iss) => iss.issueId ?? iss.id ?? iss._id ?? '-';
+const fetchProjectAndUser = async () => {
+  if (!projectId) return;
+  try {
+    const token = localStorage.getItem('token');
+    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+    const res = await axios.get(`/api/projects/${projectId}`);
+    const authUser = JSON.parse(localStorage.getItem('user') || 'null');
+    currentUser.value = authUser;
+    if (authUser) {
+      const me = (res.data.membres || []).find(m => m.user && (m.user._id === authUser._id || m.user._id === authUser.id || m.user === authUser._id || m.user === authUser.id));
+      if (me && me.job === 'Product Owner') isProductOwner.value = true;
+    }
+  } catch (err) {
+    console.warn('Unable to fetch project for role detection', err);
+  }
+};
 
 const fetchSprints = async () => {
   loading.value = true;
@@ -110,63 +108,73 @@ const fetchSprints = async () => {
   }
 };
 
-const fetchIssues = async () => {
-  try {
-    if (!projectId) return;
-    const token = localStorage.getItem('token');
-    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-    const res = await axios.get(`/api/projects/${projectId}/issues`);
-    issues.value = res.data;
-  } catch (err) {
-    console.warn('Unable to fetch issues for sprint form', err);
-  }
-};
-
-const createSprint = async () => {
-  formError.value = '';
-  if (!form.value.name || !form.value.name.trim()) {
-    formError.value = 'Le nom du sprint est requis.';
+const openModal = () => {
+  if (!isProductOwner.value) {
+    alert('Seul le Product Owner peut créer des sprints');
     return;
   }
-  try {
-    const payload = {
-      name: form.value.name.trim(),
-      description: form.value.description || '',
-      userStories: form.value.userStories || []
-    };
-    await axios.post(`/api/projects/${projectId}/sprints`, payload);
-    form.value = { name: '', description: '', userStories: [] };
-    showForm.value = false;
-    await fetchSprints();
-  } catch (err) {
-    console.error('Erreur create sprint', err);
-    formError.value = err.response?.data?.error || 'Erreur création sprint';
-  }
+  // TODO: Open sprint creation modal or form
+  alert('Fonctionnalité de création en modal à implémenter');
+};
+
+const openDetailModal = (sprint) => {
+  detailSprint.value = sprint;
+  showDetailModal.value = true;
+};
+
+const closeDetailModal = () => {
+  showDetailModal.value = false;
+  detailSprint.value = null;
+};
+
+const viewDetails = (sprint) => {
+  openDetailModal(sprint);
+};
+
+const openEditModal = (sprint) => {
+  editingSprint.value = sprint;
+  showEditModal.value = true;
+};
+
+const closeEditModal = () => {
+  showEditModal.value = false;
+  editingSprint.value = null;
+};
+
+const editSprint = (sprint) => {
+  openEditModal(sprint);
+};
+
+const onUpdated = async (updated) => {
+  showEditModal.value = false;
+  editingSprint.value = null;
+  await fetchSprints();
+};
+
+const canEdit = () => {
+  return isProductOwner.value;
+};
+
+const canDelete = () => {
+  return isProductOwner.value;
 };
 
 const deleteSprint = async (s) => {
   if (!confirm('Supprimer ce sprint ?')) return;
   try {
+    const token = localStorage.getItem('token');
+    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
     await axios.delete(`/api/projects/${projectId}/sprints/${s.sprintId}`);
     await fetchSprints();
   } catch (err) {
     console.error('Erreur delete sprint', err);
-    alert(err.response?.data?.error || 'Erreur suppression');
+    error.value = err.response?.data?.error || 'Erreur suppression';
+    alert(error.value);
   }
 };
 
-const cancel = () => {
-  showForm.value = false;
-  form.value = { name: '', description: '', userStories: [] };
-  formError.value = '';
-};
-
-const formatDate = (d) => {
-  try { return new Date(d).toLocaleString(); } catch { return d; }
-};
-
 onMounted(async () => {
-  await fetchIssues();
+  await fetchProjectAndUser();
   await fetchSprints();
 });
 </script>
@@ -174,14 +182,20 @@ onMounted(async () => {
 <style scoped>
 .sprints-page { max-width:1000px; margin:20px auto; padding:12px }
 .header { display:flex; justify-content:space-between; align-items:center }
-.new-sprint-form { margin:12px 0; padding:12px; border:1px solid #eee; border-radius:6px }
-.form-group { margin-bottom:8px }
-.us-list { max-height:200px; overflow:auto; border:1px solid #f0f0f0; padding:8px }
-.us-item { display:flex; gap:8px; align-items:center; margin-bottom:6px }
+.header-left { display:flex; flex-direction:column; gap:6px }
+.header-actions { display:flex; gap:8px; align-items:center }
+.btn-link.small { display:inline-block; padding:6px 10px; background:#eef6ff; color:#1a202c; border-radius:6px; text-decoration:none; border:1px solid #dbeafe }
+.btn { background:#2b6cb0; color:#fff; padding:8px 12px; border-radius:6px; border:none; cursor:pointer }
+.btn:hover { background:#225ea8 }
+.loader { color:#2b6cb0; margin:8px 0 }
+.error { color:#b00020; margin-top:8px }
 .sprints-table { width:100%; border-collapse:collapse; margin-top:12px }
 .sprints-table th, .sprints-table td { border:1px solid #eee; padding:8px; text-align:left }
-.actions { display:flex; gap:8px; justify-content:flex-end }
-.small-btn { background:#eee; border-radius:6px; padding:6px 8px; cursor:pointer; border:none }
-.error { color:#b00020; margin-top:8px }
+.sprints-table th { background:#f7fafc; cursor:pointer }
+.small-btn { border-radius:6px; padding:6px 8px; cursor:pointer; border:none; font-size:0.85em }
+.small-btn.details-btn { background:#2b6cb0; color:#fff; margin-right:6px }
+.small-btn.edit-btn { background:#4caf50; color:#fff; margin-right:6px }
+.small-btn.delete-btn { background:#f44336; color:#fff }
+.empty { color:#666; margin-top:12px }
 .us-badge { display:inline-block; background:#f0f6ff; color:#1a202c; padding:4px 8px; margin-right:6px; border-radius:6px; font-size:0.9em }
 </style>

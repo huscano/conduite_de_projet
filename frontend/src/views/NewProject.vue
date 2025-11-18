@@ -1,6 +1,4 @@
 <template>
-			<Navbar />
-
 	<div class="new-project">
 		<h1>Nouveau projet</h1>
 
@@ -31,7 +29,7 @@ import { reactive, ref } from 'vue';
 import axios from 'axios';
 import { useRouter } from 'vue-router';
 
-import Navbar from '../components/Navbar.vue';
+// Navbar rendered globally from App.vue
 
 
 const router = useRouter();

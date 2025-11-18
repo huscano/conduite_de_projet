@@ -1,7 +1,10 @@
 <template>
   <div class="issues-page">
     <div class="header">
-      <h1>Issues (US)</h1>
+      <div class="header-left">
+        <h1>Issues (US)</h1>
+        <router-link v-if="projectId" :to="`/projects/${projectId}`" class="btn-link small">← Retour au projet</router-link>
+      </div>
       <div class="header-actions">
         <input class="search" v-model="searchQuery" placeholder="Rechercher par titre, description, auteur..." />
         <div class="sort-controls">
@@ -19,6 +22,8 @@
     </div>
 
     <CreateIssueModal v-if="showModal" :projectId="projectId" @created="onCreated" @cancel="closeModal" />
+    <EditIssueModal v-if="showEditModal" :projectId="projectId" :issue="editingIssue" @updated="onUpdated" @cancel="closeEditModal" />
+    <DetailIssueModal v-if="showDetailModal" :issue="detailIssue" @close="closeDetailModal" />
 
     <div v-if="loading" class="loader">Chargement des US...</div>
     <div v-if="error" class="error">{{ error }}</div>
@@ -44,7 +49,9 @@
           <td>{{ getAuthorLabel(iss) }}</td>
           <td>{{ formatDate(iss.createdAt) }}</td>
           <td>
-            <button v-if="canDelete(iss)" class="small-btn" @click="deleteIssue(iss)">Supprimer</button>
+            <button class="small-btn details-btn" @click="viewDetails(iss)">Détails</button>
+            <button v-if="canEdit(iss)" class="small-btn edit-btn" @click="editIssue(iss)">Modifier</button>
+            <button v-if="canDelete(iss)" class="small-btn delete-btn" @click="deleteIssue(iss)">Supprimer</button>
           </td>
         </tr>
       </tbody>
@@ -59,6 +66,8 @@ import { ref, reactive, onMounted } from 'vue';
 import axios from 'axios';
 import { useRoute } from 'vue-router';
 import CreateIssueModal from '../components/CreateIssueModal.vue';
+import EditIssueModal from '../components/EditIssueModal.vue';
+import DetailIssueModal from '../components/DetailIssueModal.vue';
 
 const route = useRoute();
 // projectId can be passed as a prop via router props or taken from params
@@ -69,6 +78,10 @@ const loading = ref(false);
 const showForm = ref(false);
 const formError = ref('');
 const showModal = ref(false);
+const showEditModal = ref(false);
+const editingIssue = ref(null);
+const showDetailModal = ref(false);
+const detailIssue = ref(null);
 const error = ref('');
 const searchQuery = ref('');
 const sortKey = ref('issueId');
@@ -121,10 +134,39 @@ const fetchProjectAndUser = async () => {
 const openModal = () => { showModal.value = true; };
 const closeModal = () => { showModal.value = false; };
 
+const openEditModal = (issue) => {
+  editingIssue.value = issue;
+  showEditModal.value = true;
+};
+const closeEditModal = () => {
+  showEditModal.value = false;
+  editingIssue.value = null;
+};
+
 const onCreated = async (created) => {
   // when modal emits created, refresh list
   showModal.value = false;
   await fetchIssues();
+};
+
+const onUpdated = async (updated) => {
+  // when modal emits updated, refresh list
+  showEditModal.value = false;
+  editingIssue.value = null;
+  await fetchIssues();
+};
+
+const openDetailModal = (issue) => {
+  detailIssue.value = issue;
+  showDetailModal.value = true;
+};
+const closeDetailModal = () => {
+  showDetailModal.value = false;
+  detailIssue.value = null;
+};
+
+const viewDetails = (issue) => {
+  openDetailModal(issue);
 };
 
 const setSort = (key) => {
@@ -217,6 +259,15 @@ const canDelete = (iss) => {
   } catch (e) { return false; }
 };
 
+const canEdit = (iss) => {
+  // Only Product Owner can edit US
+  return isProductOwner.value;
+};
+
+const editIssue = (issue) => {
+  openEditModal(issue);
+};
+
 const deleteIssue = async (issue) => {
   if (!projectId) {
     // local mode
@@ -263,6 +314,7 @@ onMounted(async () => {
 <style scoped>
 .issues-page { max-width:900px; margin:24px auto; padding:12px }
 .header { display:flex; justify-content:space-between; align-items:center }
+.header-left { display:flex; flex-direction:column; gap:6px }
 .btn { background:#2b6cb0; color:#fff; padding:8px 12px; border-radius:6px; border:none }
 .btn.primary { background:#225ea8 }
 .new-issue-form { margin:12px 0; padding:12px; border:1px solid #eee; border-radius:6px }
@@ -275,11 +327,15 @@ input, textarea { width:100%; padding:8px; border:1px solid #ccc; border-radius:
 .empty { color:#666; margin-top:12px }
 .error { color:#b00020; margin-top:8px }
 .issue-actions { position:absolute; right:12px; top:12px; display:flex; gap:6px }
-.small-btn { background:#eee; border-radius:6px; padding:6px 8px; cursor:pointer; border:none }
+.small-btn { background:#eee; border-radius:6px; padding:6px 8px; cursor:pointer; border:none; font-size:0.85em }
+.small-btn.details-btn { background:#2b6cb0; color:#fff; margin-right:6px }
+.small-btn.edit-btn { background:#4caf50; color:#fff; margin-right:6px }
+.small-btn.delete-btn { background:#f44336; color:#fff }
 .issues-table { width:100%; border-collapse:collapse; margin-top:12px }
 .issues-table th, .issues-table td { border:1px solid #eee; padding:8px; text-align:left }
 .issues-table th { background:#f7fafc; cursor:pointer }
 .header-actions { display:flex; gap:8px; align-items:center }
+.btn-link.small { display:inline-block; padding:6px 10px; background:#eef6ff; color:#1a202c; border-radius:6px; text-decoration:none; border:1px solid #dbeafe }
 .search { padding:6px 8px; border:1px solid #ccc; border-radius:6px }
 .sort-controls { display:flex; gap:8px; align-items:center }
 .loader { color:#2b6cb0; margin:8px 0 }

@@ -90,6 +90,46 @@ router.get('/:id', async (req, res) => {
   }
 });
 
+// Update project (Product Owner only) - modify name and description
+router.patch('/:id', auth, async (req, res) => {
+  try {
+    const { name, description } = req.body;
+
+    const project = await Project.findById(req.params.id);
+    if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
+
+    // Make sure the user is allowed to edit: Product Owner of the project OR project admin
+    const requesterMember = (project.membres || []).find(m => m.user.toString() === req.user.id.toString());
+    const requesterIsAdmin = isAdmin(project, req.user.id);
+    const requesterIsPO = requesterMember && requesterMember.job === 'Product Owner';
+    if (!requesterIsAdmin && !requesterIsPO) {
+      return res.status(403).json({ error: 'Accès refusé: Product Owner ou Admin requis' });
+    }
+
+    // Validate and update
+    if (name !== undefined) {
+      if (typeof name !== 'string' || !name.trim()) return res.status(400).json({ error: 'Le nom est requis' });
+      if (name.length > 100) return res.status(400).json({ error: "Le nom du projet ne peut pas dépasser 100 caractères" });
+      project.nom = name.trim();
+    }
+
+    if (description !== undefined) {
+      if (typeof description !== 'string' || description.length > 500) return res.status(400).json({ error: "La description doit être une chaîne de caractères de maximum 500 caractères" });
+      project.description = description;
+    }
+
+    await project.save();
+
+    const populated = await Project.findById(project._id)
+      .populate('adminId', 'nom email')
+      .populate('membres.user', 'nom email');
+    res.json(populated);
+  } catch (error) {
+    console.error('Erreur update project:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
 // helper permissions
 function isAdmin(project, userId) {
   return project.adminId.toString() === userId.toString();
@@ -335,6 +375,54 @@ router.get('/:id/sprints', auth, async (req, res) => {
   }
 });
 
+// Update a Sprint (Product Owner only)
+router.patch('/:id/sprints/:sprintId', auth, async (req, res) => {
+  try {
+    const { name, description, status } = req.body;
+    
+    const project = await Project.findById(req.params.id);
+    if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
+
+    // Make sure the user is the Product Owner of the project
+    const requesterMember = (project.membres || []).find(m => m.user.toString() === req.user.id.toString());
+    if (!requesterMember || requesterMember.job !== 'Product Owner') {
+      return res.status(403).json({ error: 'Accès refusé: Product Owner requis' });
+    }
+
+    const sprintId = Number(req.params.sprintId);
+    if (Number.isNaN(sprintId)) return res.status(400).json({ error: 'sprintId invalide' });
+
+    // Find the Sprint
+    const sprint = await Sprint.findOne({ projectId: project._id, sprintId });
+    if (!sprint) return res.status(404).json({ error: 'Sprint introuvable' });
+
+    // Update fields if provided
+    if (name !== undefined) {
+      const trimmedName = name.trim();
+      if (!trimmedName) return res.status(400).json({ error: 'Le nom ne peut pas être vide' });
+      sprint.name = trimmedName;
+    }
+
+    if (description !== undefined) {
+      sprint.description = description;
+    }
+
+    if (status !== undefined) {
+      const validStatuses = ['Planned', 'In Progress', 'Completed'];
+      if (!validStatuses.includes(status)) {
+        return res.status(400).json({ error: 'Statut invalide. Valeurs: Planned | In Progress | Completed' });
+      }
+      sprint.status = status;
+    }
+
+    await sprint.save();
+    res.json(sprint);
+  } catch (error) {
+    console.error('Erreur update sprint:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
 // Delete a sprint (Product Owner only)
 router.delete('/:id/sprints/:sprintId', auth, async (req, res) => {
   try {
@@ -392,6 +480,78 @@ router.delete('/:id/remove-member/:userId', auth, async (req, res) => {
     res.json(populated);
   } catch (error) {
     console.error('Erreur remove-member:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// Update a User Story (Product Owner only)
+router.patch('/:id/issues/:issueId', auth, async (req, res) => {
+  try {
+    const { title, description, priority, status } = req.body;
+    
+    const project = await Project.findById(req.params.id);
+    if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
+
+    // Make sure the user is the Product Owner of the project
+    const requesterMember = (project.membres || []).find(m => m.user.toString() === req.user.id.toString());
+    if (!requesterMember || requesterMember.job !== 'Product Owner') {
+      return res.status(403).json({ error: 'Accès refusé: Product Owner requis' });
+    }
+
+    const issueId = Number(req.params.issueId);
+    if (Number.isNaN(issueId)) return res.status(400).json({ error: 'issueId invalide' });
+
+    // Find the User Story
+    const userStory = await UserStory.findOne({ projectId: project._id, issueId });
+    if (!userStory) return res.status(404).json({ error: 'User Story introuvable' });
+
+    // Update fields if provided
+    if (title !== undefined) {
+      const trimmedTitle = title.trim();
+      if (!trimmedTitle) return res.status(400).json({ error: 'Le titre ne peut pas être vide' });
+      
+      // Check for duplicate titles (excluding current US)
+      const duplicate = await UserStory.findOne({ 
+        projectId: project._id, 
+        title: trimmedTitle,
+        _id: { $ne: userStory._id }
+      });
+      if (duplicate) {
+        return res.status(409).json({ error: 'Une User Story avec ce titre existe déjà pour ce projet.' });
+      }
+      userStory.title = trimmedTitle;
+    }
+
+    if (description !== undefined) {
+      userStory.description = description;
+    }
+
+    if (priority !== undefined) {
+      const validPriorities = ['Low', 'Medium', 'High'];
+      if (!validPriorities.includes(priority)) {
+        return res.status(400).json({ error: 'Priorité invalide. Valeurs: Low | Medium | High' });
+      }
+      userStory.priority = priority;
+    }
+
+    if (status !== undefined) {
+      const validStatuses = ['Open', 'In Progress', 'Done'];
+      if (!validStatuses.includes(status)) {
+        return res.status(400).json({ error: 'Statut invalide. Valeurs: Open | In Progress | Done' });
+      }
+      userStory.status = status;
+    }
+
+    await userStory.save();
+    
+    // Populate createdBy for response
+    const populated = await UserStory.findById(userStory._id).populate('createdBy', 'email firstName lastName');
+    res.json(populated);
+  } catch (error) {
+    console.error('Erreur update user story:', error);
+    if (error.code === 11000) {
+      return res.status(409).json({ error: 'Conflit: titre déjà utilisé' });
+    }
     res.status(500).json({ error: 'Erreur serveur' });
   }
 });

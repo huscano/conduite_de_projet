@@ -1,10 +1,11 @@
 <template>
-  <Navbar />
   <div class="project-overview">
     <div v-if="loading">Chargement du projet...</div>
     <div v-else-if="error" class="error">{{ error }}</div>
     <div v-else-if="project">
       <h1>{{ project.nom || project.name }}</h1>
+
+
       <p class="desc">{{ project.description }}</p>
 
       <div class="tabs">
@@ -17,8 +18,34 @@
       </div>
 
       <section v-if="activeTab === 'Résumé'" class="meta">
-        <p><strong>Admin:</strong> {{ project.adminId?.nom || project.adminId?.email }}</p>
-        <p><strong>Date de création:</strong> {{ formattedDate }}</p>
+        <div class="summary-header">
+          <h2>Détails du projet</h2>
+          <div>
+            <button v-if="canEditProject" class="btn small" @click="startEdit" title="Modifier le projet">Modifier</button>
+          </div>
+        </div>
+
+        <div v-if="editing" class="edit-form">
+          <div class="form-group">
+            <label>Nom</label>
+            <input v-model="editName" />
+          </div>
+          <div class="form-group">
+            <label>Description</label>
+            <textarea v-model="editDescription" rows="4"></textarea>
+          </div>
+          <div class="actions">
+            <button class="btn primary" @click.prevent="saveEdit">Enregistrer</button>
+            <button class="btn" @click.prevent="cancelEdit">Annuler</button>
+          </div>
+        </div>
+
+        <div v-else class="summary-info">
+          <p><strong>Admin:</strong> {{ project.adminId?.nom || project.adminId?.email }}</p>
+          <p><strong>Date de création:</strong> {{ formattedDate }}</p>
+          <p><strong>Nom:</strong> {{ project.nom || project.name }}</p>
+          <p><strong>Description:</strong> {{ project.description || '-' }}</p>
+        </div>
       </section>
 
       <section v-if="activeTab === 'Collaborateurs'" class="members">
@@ -89,9 +116,34 @@
           </li>
         </ul>
       </section>
+
+      <section v-if="activeTab === 'US'" class="preview us-preview">
+        <h2>Aperçu des User Stories</h2>
+        <ul>
+          <li v-for="iss in issues.slice(0,5)" :key="iss._id || iss.issueId" class="preview-item">
+            <strong>{{ getIssueId(iss) }} - {{ iss.title }}</strong>
+            <div class="meta-row">{{ iss.priority || 'Medium' }} • {{ iss.status || 'Open' }}</div>
+          </li>
+        </ul>
+        <div class="preview-actions">
+          <router-link class="btn-link" :to="`/projects/${route.params.id}/issues`">Voir toutes les US</router-link>
+        </div>
+      </section>
+
+      <section v-if="activeTab === 'Sprints'" class="preview sprints-preview">
+        <h2>Aperçu des Sprints</h2>
+        <ul>
+          <li v-for="sp in sprints.slice(0,5)" :key="sp._id || sp.sprintId" class="preview-item">
+            <strong>{{ sp.sprintId }} - {{ sp.name }}</strong>
+            <div class="meta-row">{{ sp.status || 'Planned' }} • {{ (sp.userStories || []).length }} US</div>
+          </li>
+        </ul>
+        <div class="preview-actions">
+          <router-link class="btn-link" :to="`/projects/${route.params.id}/sprints`">Voir tous les Sprints</router-link>
+        </div>
+      </section>
     </div>
     <div v-else class="empty">Aucun projet à afficher.</div>
-    <router-link class="btn" to="/projects/">Mes projets</router-link>
   </div>
 </template>
 
@@ -99,15 +151,44 @@
 import { ref, computed, onMounted } from 'vue';
 import axios from 'axios';
 import { useRoute } from 'vue-router';
-import Navbar from '../components/Navbar.vue';
+// Navbar rendered globally from App.vue
 
 const route = useRoute();
 const project = ref(null);
 const loading = ref(true);
 const error = ref('');
 
-const tabs = ['Résumé', 'Collaborateurs'];
-const activeTab = ref('Résumé');
+const tabs = ['US', 'Sprints', 'Collaborateurs', 'Résumé'];
+const activeTab = ref('US');
+
+const issues = ref([]);
+const sprints = ref([]);
+
+const getIssueId = (iss) => iss.issueId ?? iss.id ?? iss._id ?? '-';
+
+const fetchIssues = async () => {
+  try {
+    if (!route.params.id) return;
+    const token = localStorage.getItem('token');
+    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+    const res = await axios.get(`/api/projects/${route.params.id}/issues`);
+    issues.value = res.data;
+  } catch (err) {
+    console.warn('Unable to fetch issues preview', err);
+  }
+};
+
+const fetchSprints = async () => {
+  try {
+    if (!route.params.id) return;
+    const token = localStorage.getItem('token');
+    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+    const res = await axios.get(`/api/projects/${route.params.id}/sprints`);
+    sprints.value = res.data;
+  } catch (err) {
+    console.warn('Unable to fetch sprints preview', err);
+  }
+};
 
 const newMemberEmail = ref('');
 const newMemberRole = ref('Collaborateur');
@@ -142,6 +223,9 @@ const load = async () => {
     setAuthHeader();
     const res = await axios.get(`/api/projects/${route.params.id}`);
     project.value = res.data;
+    // fetch previews
+    await fetchIssues();
+    await fetchSprints();
   } catch (err) {
     error.value = err.response?.data?.error || 'Impossible de charger le projet.';
   } finally {
@@ -163,6 +247,53 @@ const isModerator = computed(() => {
 
 const isModeratorOnly = computed(() => isModerator.value && !isAdmin.value);
 const canManageMembers = computed(() => isAdmin.value || isModerator.value);
+
+const isProductOwner = computed(() => {
+  if (!project.value || !currentUserId) return false;
+  return (project.value.membres || []).some(m => m.user._id === currentUserId && m.job === 'Product Owner');
+});
+
+const canEditProject = computed(() => {
+  // Allow Product Owner or Admin to edit the project
+  return isProductOwner.value || isAdmin.value;
+});
+
+// Edit project (Product Owner or Admin)
+const editing = ref(false);
+const editName = ref('');
+const editDescription = ref('');
+
+const startEdit = () => {
+  if (!canEditProject.value) return;
+  editName.value = project.value.nom || project.value.name || '';
+  editDescription.value = project.value.description || '';
+  editing.value = true;
+};
+
+const cancelEdit = () => {
+  editing.value = false;
+};
+
+const saveEdit = async () => {
+  if (!canEditProject.value) return;
+  if (!editName.value || !editName.value.trim()) {
+    alert('Le nom du projet est requis.');
+    return;
+  }
+  try {
+    const token = localStorage.getItem('token');
+    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+    const res = await axios.patch(`/api/projects/${route.params.id}`, {
+      name: editName.value.trim(),
+      description: editDescription.value || ''
+    });
+    project.value = res.data;
+    editing.value = false;
+  } catch (err) {
+    console.error('Erreur update project', err);
+    alert(err.response?.data?.error || 'Erreur mise à jour projet');
+  }
+};
 
 const addMember = async () => {
   memberError.value = '';
@@ -260,6 +391,17 @@ const formattedDate = computed(() => {
 .error { color:#b00020 }
 .desc { color:#444 }
 .btn { display:inline-block; margin-top:16px; padding:8px 14px; background:#2b6cb0; color:#fff; border-radius:4px; text-decoration:none }
+.project-actions { display:flex; gap:8px; align-items:center; margin:12px 0 }
+.btn-link { display:inline-block; margin-top:0; padding:8px 12px; background:#eef6ff; color:#1a202c; border-radius:6px; text-decoration:none; border:1px solid #dbeafe }
+.btn-link:hover { background:#e0f2ff }
+.summary-header { display:flex; justify-content:space-between; align-items:center }
+.edit-form { margin-top:12px; padding:12px; border:1px solid #eee; border-radius:6px; background:#fff }
+.edit-form .form-group { margin-bottom:8px }
+.btn.small { padding:6px 10px; font-size:0.9em; border-radius:6px }
+.summary-info p { margin:6px 0 }
+.preview .preview-item { padding:8px 10px; border:1px solid #f0f0f0; margin-bottom:8px; border-radius:6px; background:#fff }
+.meta-row { color:#666; font-size:0.9em }
+.preview-actions { margin-top:8px }
 </style>
 
 
