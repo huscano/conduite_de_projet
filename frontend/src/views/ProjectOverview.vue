@@ -142,6 +142,19 @@
           <router-link class="btn-link" :to="`/projects/${route.params.id}/sprints`">Voir tous les Sprints</router-link>
         </div>
       </section>
+
+      <section v-if="activeTab === 'Tâches'" class="preview tasks-preview">
+        <h2>Aperçu des Tâches</h2>
+        <ul>
+          <li v-for="tk in tasks.slice(0,5)" :key="tk._id || tk.taskId" class="preview-item">
+            <strong>{{ tk.taskId }} - {{ tk.title }}</strong>
+            <div class="meta-row">US {{ tk.userStoryId }} • {{ tk.developerId ? 'Assignée' : 'Non assignée' }}</div>
+          </li>
+        </ul>
+        <div class="preview-actions">
+          <router-link class="btn-link" :to="`/projects/${route.params.id}/tasks`">Voir toutes les Tâches</router-link>
+        </div>
+      </section>
     </div>
     <div v-else class="empty">Aucun projet à afficher.</div>
   </div>
@@ -158,11 +171,12 @@ const project = ref(null);
 const loading = ref(true);
 const error = ref('');
 
-const tabs = ['US', 'Sprints', 'Collaborateurs', 'Résumé'];
+const tabs = ['US', 'Sprints', 'Tâches', 'Collaborateurs', 'Résumé'];
 const activeTab = ref('US');
 
 const issues = ref([]);
 const sprints = ref([]);
+const tasks = ref([]);
 
 const getIssueId = (iss) => iss.issueId ?? iss.id ?? iss._id ?? '-';
 
@@ -187,6 +201,18 @@ const fetchSprints = async () => {
     sprints.value = res.data;
   } catch (err) {
     console.warn('Unable to fetch sprints preview', err);
+  }
+};
+
+const fetchTasks = async () => {
+  try {
+    if (!route.params.id) return;
+    const token = localStorage.getItem('token');
+    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+    const res = await axios.get(`/api/projects/${route.params.id}/tasks`);
+    tasks.value = res.data;
+  } catch (err) {
+    console.warn('Unable to fetch tasks preview', err);
   }
 };
 
@@ -226,6 +252,7 @@ const load = async () => {
     // fetch previews
     await fetchIssues();
     await fetchSprints();
+    await fetchTasks();
   } catch (err) {
     error.value = err.response?.data?.error || 'Impossible de charger le projet.';
   } finally {

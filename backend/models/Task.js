@@ -7,6 +7,7 @@ const taskSchema = new mongoose.Schema({
   userStoryId: { type: Number, required: true }, // links to UserStory.issueId
   projectId: { type: mongoose.Schema.Types.ObjectId, ref: 'Project', required: true },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  developerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   status: { type: String, enum: ['Todo', 'In Progress', 'Done'], default: 'Todo' },
   createdAt: { type: Date, default: Date.now }
 });

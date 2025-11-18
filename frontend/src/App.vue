@@ -6,7 +6,7 @@
 </template>
 
 <script setup>
-import Navbar from './components/NavbarFixed.vue';
+import Navbar from './components/Navbar.vue';
 // Root App component
 </script>
 

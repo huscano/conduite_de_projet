@@ -643,6 +643,76 @@ router.get('/:id/tasks', auth, async (req, res) => {
   }
 });
 
+// Assign a task to the authenticated user (Developper only)
+router.patch('/:id/tasks/:taskId/assign', auth, async (req, res) => {
+  try {
+    const project = await Project.findById(req.params.id);
+    if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
+
+    // Ensure requester is a member with job 'Developper'
+    const requesterMember = (project.membres || []).find(m => m.user.toString() === req.user.id.toString());
+    if (!requesterMember || requesterMember.job !== 'Developper') {
+      return res.status(403).json({ error: 'Accès refusé: Developper requis' });
+    }
+
+    const taskIdNum = Number(req.params.taskId);
+    if (Number.isNaN(taskIdNum)) return res.status(400).json({ error: 'taskId invalide' });
+
+    const task = await Task.findOne({ projectId: project._id, taskId: taskIdNum });
+    if (!task) return res.status(404).json({ error: 'Tâche introuvable' });
+
+    // Check if already assigned
+    if (task.developerId) {
+      return res.status(409).json({ error: 'Tâche déjà assignée' });
+    }
+
+    // Assign
+    task.developerId = req.user.id;
+    await task.save();
+
+    const populated = await Task.findById(task._id).populate('developerId', 'email firstName lastName');
+    res.json(populated);
+  } catch (error) {
+    console.error('Erreur assign task:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// Unassign a task (Developper who assigned themselves can unassign)
+router.patch('/:id/tasks/:taskId/unassign', auth, async (req, res) => {
+  try {
+    const project = await Project.findById(req.params.id);
+    if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
+
+    // Ensure requester is a member with job 'Developper'
+    const requesterMember = (project.membres || []).find(m => m.user.toString() === req.user.id.toString());
+    if (!requesterMember || requesterMember.job !== 'Developper') {
+      return res.status(403).json({ error: 'Accès refusé: Developper requis' });
+    }
+
+    const taskIdNum = Number(req.params.taskId);
+    if (Number.isNaN(taskIdNum)) return res.status(400).json({ error: 'taskId invalide' });
+
+    const task = await Task.findOne({ projectId: project._id, taskId: taskIdNum });
+    if (!task) return res.status(404).json({ error: 'Tâche introuvable' });
+
+    // Check if task is assigned to the requester
+    if (!task.developerId || task.developerId.toString() !== req.user.id.toString()) {
+      return res.status(403).json({ error: 'Vous n\'êtes pas assigné à cette tâche' });
+    }
+
+    // Unassign
+    task.developerId = null;
+    await task.save();
+
+    const populated = await Task.findById(task._id).populate('developerId', 'email firstName lastName');
+    res.json(populated);
+  } catch (error) {
+    console.error('Erreur unassign task:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
 // Delete a Task (Product Owner only)
 router.delete('/:id/tasks/:taskId', auth, async (req, res) => {
   try {
@@ -663,6 +733,51 @@ router.delete('/:id/tasks/:taskId', auth, async (req, res) => {
     res.json({ message: 'Tâche supprimée', deleted });
   } catch (error) {
     console.error('Erreur delete task:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// Update a Task (Product Owner only)
+router.patch('/:id/tasks/:taskId', auth, async (req, res) => {
+  try {
+    const { title, description } = req.body;
+
+    const project = await Project.findById(req.params.id);
+    if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
+
+    // Ensure requester is Product Owner
+    const requesterMember = (project.membres || []).find(m => m.user.toString() === req.user.id.toString());
+    if (!requesterMember || requesterMember.job !== 'Product Owner') {
+      return res.status(403).json({ error: 'Accès refusé: Product Owner requis' });
+    }
+
+    const taskIdNum = Number(req.params.taskId);
+    if (Number.isNaN(taskIdNum)) return res.status(400).json({ error: 'taskId invalide' });
+
+    // Find the Task
+    const task = await Task.findOne({ projectId: project._id, taskId: taskIdNum });
+    if (!task) return res.status(404).json({ error: 'Tâche introuvable' });
+
+    // Update fields if provided
+    if (title !== undefined) {
+      const trimmedTitle = title.trim();
+      if (!trimmedTitle) return res.status(400).json({ error: 'Le titre ne peut pas être vide' });
+      task.title = trimmedTitle;
+    }
+
+    if (description !== undefined) {
+      task.description = description;
+    }
+
+    await task.save();
+
+    // Populate createdBy and developerId for response
+    const populated = await Task.findById(task._id)
+      .populate('createdBy', 'email firstName lastName')
+      .populate('developerId', 'email firstName lastName');
+    res.json(populated);
+  } catch (error) {
+    console.error('Erreur update task:', error);
     res.status(500).json({ error: 'Erreur serveur' });
   }
 });

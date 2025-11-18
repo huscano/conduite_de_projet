@@ -192,4 +192,100 @@ describe("Projects API", () => {
     expect(res.body).to.have.property("error");
   });
 
+  it("Developper can assign themselves to an unassigned task", async () => {
+    // register developer user
+    await request(app)
+      .post('/api/auth/register')
+      .send({ nom: 'Dev', prenom: 'D', email: 'dev@test.com', password: 'pass' });
+
+    const loginDev = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'dev@test.com', password: 'pass' });
+    const devToken = loginDev.body.token;
+
+    // create a project as admin
+    const projRes = await request(app)
+      .post('/api/projects')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ name: 'AssignProject', description: 'For assign test' });
+    expect(projRes.status).to.equal(201);
+    const projectId = projRes.body._id;
+
+    // admin set own job to Product Owner so they can create US and tasks
+    const setJob = await request(app)
+      .patch(`/api/projects/${projectId}/set-job`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ job: 'Product Owner' });
+    expect(setJob.status).to.equal(200);
+
+    // create a user story as Product Owner
+    const usRes = await request(app)
+      .post(`/api/projects/${projectId}/issues`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ title: 'US for task', description: 'desc' });
+    expect(usRes.status).to.equal(201);
+    const issueId = usRes.body.issueId;
+
+    // create a task for that US as Product Owner (admin)
+    const taskRes = await request(app)
+      .post(`/api/projects/${projectId}/tasks`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ title: 'Task to assign', description: 'taskdesc', userStoryId: issueId });
+    expect(taskRes.status).to.equal(201);
+    const taskId = taskRes.body.taskId;
+
+    // admin adds developer as a member
+    const addMember = await request(app)
+      .post(`/api/projects/${projectId}/add-member`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ email: 'dev@test.com', role: 'Collaborateur' });
+    expect(addMember.status).to.equal(200);
+
+    // developer set their job to Developper
+    const setDevJob = await request(app)
+      .patch(`/api/projects/${projectId}/set-job`)
+      .set('Authorization', `Bearer ${devToken}`)
+      .send({ job: 'Developper' });
+    expect(setDevJob.status).to.equal(200);
+
+    // Attempt assign as admin (should be forbidden)
+    const assignByAdmin = await request(app)
+      .patch(`/api/projects/${projectId}/tasks/${taskId}/assign`)
+      .set('Authorization', `Bearer ${token}`)
+      .send();
+    expect(assignByAdmin.status).to.equal(403);
+
+    // Developer assigns themselves
+    const assignRes = await request(app)
+      .patch(`/api/projects/${projectId}/tasks/${taskId}/assign`)
+      .set('Authorization', `Bearer ${devToken}`)
+      .send();
+    expect(assignRes.status).to.equal(200);
+    expect(assignRes.body).to.have.property('developerId');
+    expect(assignRes.body.developerId.email).to.equal('dev@test.com');
+
+    // Developer cannot assign again (already assigned)
+    const assignAgain = await request(app)
+      .patch(`/api/projects/${projectId}/tasks/${taskId}/assign`)
+      .set('Authorization', `Bearer ${devToken}`)
+      .send();
+    expect(assignAgain.status).to.equal(409);
+
+    // Developer can unassign themselves
+    const unassignRes = await request(app)
+      .patch(`/api/projects/${projectId}/tasks/${taskId}/unassign`)
+      .set('Authorization', `Bearer ${devToken}`)
+      .send();
+    expect(unassignRes.status).to.equal(200);
+    expect(unassignRes.body.developerId).to.be.null;
+
+    // After unassign, developer can assign again
+    const reassignRes = await request(app)
+      .patch(`/api/projects/${projectId}/tasks/${taskId}/assign`)
+      .set('Authorization', `Bearer ${devToken}`)
+      .send();
+    expect(reassignRes.status).to.equal(200);
+  });
+
 });
+
