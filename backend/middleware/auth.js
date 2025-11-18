@@ -13,7 +13,6 @@ const auth = (req, res, next) => {
     req.user = { id: decoded.id, email: decoded.email };
     next();
   } catch (err) {
-    console.error('Auth middleware error:', err);
     return res.status(401).json({ error: 'Token invalide' });
   }
 };

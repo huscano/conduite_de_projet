@@ -34,6 +34,41 @@ describe("Projects API", () => {
     token = login.body.token;
   });
 
+  it("should get empty projects list", async () => {
+    const res = await request(app)
+      .get("/api/projects")
+      .set("Authorization", `Bearer ${token}`);
+      
+    expect(res.status).to.equal(200);
+    expect(res.body).to.be.an("array").that.is.empty;
+  });
+
+  it("should not allow access without token", async () => {
+    const res = await request(app)      
+      .get("/api/projects");
+      
+    expect(res.status).to.equal(401);
+  });
+
+  it("should not allow access with invalid token", async () => {
+    const res = await request(app)
+      .get("/api/projects")
+      .set("Authorization", `Bearer invalidtoken`);
+      
+    expect(res.status).to.equal(401);
+  });
+
+  it("should need logged in user to create project", async () => {
+    const res = await request(app)
+      .post("/api/projects")
+      .send({
+        name: "Project Test",
+        description: "A test project",
+      });
+
+    expect(res.status).to.equal(401);
+  });
+
   it("should create a project", async () => {
     const res = await request(app)
       .post("/api/projects")
@@ -45,5 +80,116 @@ describe("Projects API", () => {
 
     expect(res.status).to.equal(201);
     expect(res.body).to.have.property("nom", "Project Test");
+    expect(res.body).to.have.property("description", "A test project");
   });
+
+  it("should get projects list with one project", async () => {
+    // create a project first
+    await request(app)
+      .post("/api/projects")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        name: "Project Test",
+        description: "A test project",
+      });
+
+    const res = await request(app)
+      .get("/api/projects")
+      .set("Authorization", `Bearer ${token}`);
+      
+    expect(res.status).to.equal(200);
+    expect(res.body).to.be.an("array").with.lengthOf(1);
+    expect(res.body[0]).to.have.property("nom", "Project Test");
+  });
+
+  it("should not create project with missing name", async () => {
+    const res = await request(app)
+      .post("/api/projects")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        description: "A test project without a name",
+      });
+
+    expect(res.status).to.equal(400);
+    expect(res.body).to.have.property("error");
+  });
+
+  it("should not create project with empty name", async () => {
+    const res = await request(app)
+      .post("/api/projects")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        name: "",
+        description: "A test project with empty name",
+      });
+
+    expect(res.status).to.equal(400);
+    expect(res.body).to.have.property("error");
+  });
+
+  it("should create multiple projects and retrieve them", async () => {
+    const projectsData = [
+      { name: "Project 1", description: "First project" },
+      { name: "Project 2", description: "Second project" },
+      { name: "Project 3", description: "Third project" },
+    ];
+
+    for (const proj of projectsData) {
+      await request(app)
+        .post("/api/projects")
+        .set("Authorization", `Bearer ${token}`)
+        .send(proj);
+    }
+
+    const res = await request(app)
+      .get("/api/projects")
+      .set("Authorization", `Bearer ${token}`);
+      
+    expect(res.status).to.equal(200);
+    expect(res.body).to.be.an("array").with.lengthOf(3);
+    const names = res.body.map(p => p.nom);
+    expect(names).to.include.members(["Project 1", "Project 2", "Project 3"]);
+  });
+
+  it("should not create project with excessively long name", async () => {
+    const longName = "A".repeat(300); // assuming max length is less than 300
+
+    const res = await request(app)
+      .post("/api/projects")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        name: longName,
+        description: "Project with a very long name",
+      });
+
+    expect(res.status).to.equal(400);
+    expect(res.body).to.have.property("error");
+  });
+
+  it("should not create project with non-string name", async () => {    
+    const res = await request(app)
+      .post("/api/projects")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        name: 12345,
+        description: "Project with non-string name",
+      });
+
+    expect(res.status).to.equal(400);
+    expect(res.body).to.have.property("error");
+  });
+
+  it("should not create project with non-string description", async () => {    
+    const res = await request(app)
+      .post("/api/projects")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        name: "Valid Name",
+        description: 67890,
+      });
+
+    expect(res.status).to.equal(400);
+    expect(res.body).to.have.property("error");
+  });
+
 });

@@ -40,6 +40,18 @@ router.post("/", auth, async (req, res) => {
     const { name, description } = req.body;
     if (!name || !description) return res.status(400).json({ error: "Nom et description sont obligatoires" });
 
+    if(name.length > 100) {
+      return res.status(400).json({ error: "Le nom du projet ne peut pas dépasser 100 caractères" });
+    }
+
+    if(typeof description !== 'string' || description.length > 500) {
+      return res.status(400).json({ error: "La description doit être une chaîne de caractères de maximum 500 caractères" });
+    }
+
+    if(typeof name !== 'string') {
+      return res.status(400).json({ error: "Le nom doit être une chaîne de caractères" });
+    }
+
     const user = await User.findById(req.user.id);
     if (!user) return res.status(404).json({ error: 'Utilisateur non trouvé' });
 
