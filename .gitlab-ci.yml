@@ -1,0 +1,15 @@
+stages:
+  - lint
+
+lint:
+  stage: lint
+  image: node:20
+  script:
+    - npm ci
+    # Linter et fix automatique
+    - npx eslint . --fix
+    # Vérification finale pour faire échouer le job si erreurs persistantes
+    - npx eslint .
+  only:
+    - branches
+    - merge_requests
