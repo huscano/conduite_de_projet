@@ -1,6 +1,8 @@
 stages:
   - lint
+  - test
 
+# Étape Linter
 lint:
   stage: lint
   image: node:20
@@ -13,3 +15,17 @@ lint:
   only:
     - branches
     - merge_requests
+
+# Étape Tests
+test:
+  stage: test
+  image: node:20
+  script:
+    - cd backend
+    - npm ci
+    - npm run test
+  only:
+    - branches
+    - merge_requests
+  needs:
+    - lint  # Exécute les tests seulement si le lint passe
