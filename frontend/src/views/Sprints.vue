@@ -63,6 +63,8 @@ const route = useRoute();
 const router = useRouter();
 const projectId = route.params.id || null;
 
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+
 const sprints = ref([]);
 const loading = ref(false);
 const error = ref('');
@@ -74,16 +76,21 @@ const editingSprint = ref(null);
 const currentUser = ref(null);
 const isProductOwner = ref(false);
 
+const getAuthHeaders = () => {
+  const token = localStorage.getItem('token');
+  return token ? { Authorization: `Bearer ${token}` } : {};
+};
+
 const fetchProjectAndUser = async () => {
   if (!projectId) return;
   try {
-    const token = localStorage.getItem('token');
-    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-    const res = await axios.get(`/api/projects/${projectId}`);
+    const res = await axios.get(`${API_URL}/api/projects/${projectId}`, { headers: getAuthHeaders() });
     const authUser = JSON.parse(localStorage.getItem('user') || 'null');
     currentUser.value = authUser;
     if (authUser) {
-      const me = (res.data.membres || []).find(m => m.user && (m.user._id === authUser._id || m.user._id === authUser.id || m.user === authUser._id || m.user === authUser.id));
+      const me = (res.data.membres || []).find(
+        m => m.user && (m.user._id === authUser._id || m.user._id === authUser.id || m.user === authUser._id || m.user === authUser.id)
+      );
       if (me && me.job === 'Product Owner') isProductOwner.value = true;
     }
   } catch (err) {
@@ -95,9 +102,7 @@ const fetchSprints = async () => {
   loading.value = true;
   try {
     if (!projectId) return;
-    const token = localStorage.getItem('token');
-    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-    const res = await axios.get(`/api/projects/${projectId}/sprints`);
+    const res = await axios.get(`${API_URL}/api/projects/${projectId}/sprints`, { headers: getAuthHeaders() });
     sprints.value = res.data;
     error.value = '';
   } catch (err) {
@@ -113,7 +118,6 @@ const openModal = () => {
     alert('Seul le Product Owner peut créer des sprints');
     return;
   }
-  // TODO: Open sprint creation modal or form
   alert('Fonctionnalité de création en modal à implémenter');
 };
 
@@ -121,50 +125,35 @@ const openDetailModal = (sprint) => {
   detailSprint.value = sprint;
   showDetailModal.value = true;
 };
-
 const closeDetailModal = () => {
   showDetailModal.value = false;
   detailSprint.value = null;
 };
-
-const viewDetails = (sprint) => {
-  openDetailModal(sprint);
-};
+const viewDetails = (sprint) => openDetailModal(sprint);
 
 const openEditModal = (sprint) => {
   editingSprint.value = sprint;
   showEditModal.value = true;
 };
-
 const closeEditModal = () => {
   showEditModal.value = false;
   editingSprint.value = null;
 };
+const editSprint = (sprint) => openEditModal(sprint);
 
-const editSprint = (sprint) => {
-  openEditModal(sprint);
-};
-
-const onUpdated = async (updated) => {
+const onUpdated = async () => {
   showEditModal.value = false;
   editingSprint.value = null;
   await fetchSprints();
 };
 
-const canEdit = () => {
-  return isProductOwner.value;
-};
-
-const canDelete = () => {
-  return isProductOwner.value;
-};
+const canEdit = () => isProductOwner.value;
+const canDelete = () => isProductOwner.value;
 
 const deleteSprint = async (s) => {
   if (!confirm('Supprimer ce sprint ?')) return;
   try {
-    const token = localStorage.getItem('token');
-    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-    await axios.delete(`/api/projects/${projectId}/sprints/${s.sprintId}`);
+    await axios.delete(`${API_URL}/api/projects/${projectId}/sprints/${s.sprintId}`, { headers: getAuthHeaders() });
     await fetchSprints();
   } catch (err) {
     console.error('Erreur delete sprint', err);
@@ -178,6 +167,7 @@ onMounted(async () => {
   await fetchSprints();
 });
 </script>
+
 
 <style scoped>
 .sprints-page { max-width:1000px; margin:20px auto; padding:12px }

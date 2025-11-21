@@ -24,23 +24,25 @@
 import { ref, onMounted } from 'vue';
 import axios from 'axios';
 
-// Navbar rendered globally from App.vue
-
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
 const projects = ref([]);
 const loading = ref(false);
 
+const getAuthHeaders = () => {
+	const token = localStorage.getItem('token');
+	return token ? { Authorization: `Bearer ${token}` } : {};
+};
+
 const load = async () => {
 	loading.value = true;
 	try {
-		const token = localStorage.getItem('token');
-		if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-
-		const res = await axios.get('/api/projects');
+		const res = await axios.get(`${API_URL}/api/projects`, {
+			headers: getAuthHeaders()
+		});
 		projects.value = res.data;
 	} catch (err) {
 		console.error('Erreur fetch projects', err);
-		// could add user feedback here
 	} finally {
 		loading.value = false;
 	}
@@ -48,6 +50,7 @@ const load = async () => {
 
 onMounted(load);
 </script>
+
 
 <style scoped>
 .my-projects { max-width: 900px; margin: 24px auto; padding: 12px }
