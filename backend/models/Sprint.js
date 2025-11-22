@@ -7,7 +7,8 @@ const sprintSchema = new mongoose.Schema({
   userStories: [{ type: Number }], // store issueId numbers (issueId in UserStory)
   projectId: { type: mongoose.Schema.Types.ObjectId, ref: 'Project', required: true },
   createdAt: { type: Date, default: Date.now },
-  status: { type: String, enum: ['Planned', 'Active', 'Completed'], default: 'Planned' }
+  // Keep statuses aligned with frontend and routes ('In Progress' used in UI)
+  status: { type: String, enum: ['Planned', 'In Progress', 'Completed'], default: 'Planned' }
 });
 
 sprintSchema.index({ projectId: 1, sprintId: 1 }, { unique: true });
