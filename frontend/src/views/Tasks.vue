@@ -33,6 +33,8 @@
           <th>Créé par</th>
           <th>Date</th>
           <th>Actions</th>
+          <th>attribuer à</th>
+          <th>Testeur</th>
         </tr>
       </thead>
       <tbody>
@@ -44,8 +46,10 @@
           <td>{{ getCreatorEmail(t) }}</td>
           <td>{{ formatDate(t.createdAt) }}</td>
           <td>
-            <button class="small-btn modify-btn" @click="openEditModal(t)" title="Modifier">Modifier</button>
-            <button class="small-btn" @click="deleteTask(t)">Supprimer</button>
+            <button class="small-btn modify-btn" @click="openEditModal(t)"> Modifier </button>
+            <button class="small-btn" @click="deleteTask(t)"> Supprimer </button>
+            </td>
+          <td>
             <button
               v-if="!t.developerId"
               class="small-btn assign-btn"
@@ -58,7 +62,37 @@
               :disabled="assigningIds[t._id || t.taskId]"
               @click="unassignTask(t)"
             >Se désattribuer</button>
-            <span v-else class="assigned">Assigné</span>
+            <span v-if="t.developerId" class="assigned"> Assigné </span>
+            <span v-else class="assigned"> Non attribué </span>
+          </td>
+          <td>
+            <!-- Bouton pour ouvrir le menu déroulant -->
+            <button
+              class="small-btn"
+              @click="toggleTesterDropdown(t._id || t.taskId)"
+            >
+              {{ testerDropdownVisible[t._id || t.taskId] ? 'Fermer' : 'Éditer' }}
+            </button>
+
+            <!-- Menu déroulant pour définir ou dé-assigner un testeur -->
+            <div v-if="testerDropdownVisible[t._id || t.taskId]" class="dropdown">
+              <select
+                v-model="selectedTester[t._id || t.taskId]"
+                @change="setTester(t._id || t.taskId, selectedTester[t._id || t.taskId])"
+              >
+                <option value="">None</option>
+                <option
+                  v-for="member in developers"
+                  :key="member.user._id"
+                  :value="member.user._id"
+                >
+                  {{ member.user.nom }} {{ member.user.prenom }}
+                </option>
+              </select>
+            </div>
+            <span v-if="t.testerId">
+              {{ t.testerId.nom }} {{ t.testerId.prenom }}
+            </span>
           </td>
         </tr>
       </tbody>
@@ -88,6 +122,9 @@ const isDeveloper = ref(false);
 const assigningIds = ref({});
 const showEditModal = ref(false);
 const selectedTask = ref(null);
+const developers = ref([]);
+const selectedTester = ref({});
+const testerDropdownVisible = ref({}); // Gère la visibilité des menus déroulants
 
 const fetchTasks = async () => {
   loading.value = true;
@@ -132,6 +169,18 @@ const fetchProject = async () => {
   }
 };
 
+const fetchDevelopers = async () => {
+  try {
+    if (!projectId) return;
+    const token = localStorage.getItem('token');
+    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+    const res = await axios.get(`/api/projects/${projectId}`);
+    developers.value = res.data.membres.filter(m => m.job === 'Developper');
+  } catch (err) {
+    console.error('Erreur lors du chargement des développeurs:', err);
+  }
+};
+
 const onCreated = async (created) => {
   showForm.value = false;
   await fetchTasks();
@@ -166,10 +215,42 @@ const formatDate = (d) => {
   }
 };
 
+const toggleTesterDropdown = (taskId) => {
+  testerDropdownVisible.value = {
+    ...testerDropdownVisible.value,
+    [taskId]: !testerDropdownVisible.value[taskId],
+  };
+};
+
+const setTester = async (taskId, testerId) => {
+  try {
+    if (testerId === '') {
+      // Dé-assigner le testeur
+      await axios.patch(`/api/projects/${projectId}/tasks/${taskId}/set-tester`, { testerId: null });
+      alert('Testeur dé-assigné avec succès.');
+    } else {
+      // Assigner un testeur
+      await axios.patch(`/api/projects/${projectId}/tasks/${taskId}/set-tester`, { testerId });
+      alert('Testeur défini avec succès.');
+    }
+    await fetchTasks();
+  } catch (err) {
+    console.error('Erreur lors de la définition du testeur:', err);
+    alert(err.response?.data?.error || 'Erreur lors de la définition du testeur.');
+  } finally {
+    // Fermer le menu déroulant après l'action
+    testerDropdownVisible.value = {
+      ...testerDropdownVisible.value,
+      [taskId]: false,
+    };
+  }
+};
+
 onMounted(fetchTasks);
 onMounted(async () => {
   await fetchProject();
   await fetchTasks();
+  await fetchDevelopers();
 });
 
 const assignTask = async (t) => {

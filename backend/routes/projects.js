@@ -782,4 +782,39 @@ router.patch('/:id/tasks/:taskId', auth, async (req, res) => {
   }
 });
 
+// Set tester for a task (Product Owner only)
+router.patch('/:id/tasks/:taskId/set-tester', auth, async (req, res) => {
+  try {
+    const { testerId } = req.body;
+    if (!testerId) return res.status(400).json({ error: 'testerId requis' });
+
+    const project = await Project.findById(req.params.id);
+    if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
+
+    // Verify that the user is Product Owner
+    const requesterMember = (project.membres || []).find(m => m.user.toString() === req.user.id.toString());
+    if (!requesterMember || requesterMember.job !== 'Product Owner') {
+      return res.status(403).json({ error: 'Accès refusé: Product Owner requis' });
+    }
+
+    // Verify that the chosen tester is a developer in the project
+    const testerMember = (project.membres || []).find(m => m.user.toString() === testerId && m.job === 'Developper');
+    if (!testerMember) {
+      return res.status(400).json({ error: "L'utilisateur choisi n'est pas un développeur dans ce projet." });
+    }
+
+    // Update the task with the tester
+    const task = await Task.findOne({ _id: req.params.taskId, projectId: req.params.id });
+    if (!task) return res.status(404).json({ error: 'Tâche non trouvée' });
+
+    task.testerId = testerId;
+    await task.save();
+
+    res.status(200).json({ message: 'Testeur défini avec succès', task });
+  } catch (error) {
+    console.error('Erreur set-tester:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
 export default router;
