@@ -38,7 +38,11 @@
             </template>
             <span v-else>-</span>
           </td>
-          <td>{{ s.status }}</td>
+          <td>
+            <span :class="['status-badge', 'status-' + (s.status || 'Planned').toLowerCase().replace(/ /g,'-')]">
+              {{ s.status || 'Planned' }}
+            </span>
+          </td>
           <td>
             <button class="small-btn details-btn" @click="viewDetails(s)">Détails</button>
             <button v-if="canEdit()" class="small-btn edit-btn" @click="editSprint(s)">Modifier</button>
@@ -113,8 +117,9 @@ const openModal = () => {
     alert('Seul le Product Owner peut créer des sprints');
     return;
   }
-  // TODO: Open sprint creation modal or form
-  alert('Fonctionnalité de création en modal à implémenter');
+  // Open create sprint modal: reuse EditSprintModal in create mode
+  editingSprint.value = null;
+  showEditModal.value = true;
 };
 
 const openDetailModal = (sprint) => {
@@ -198,4 +203,8 @@ onMounted(async () => {
 .small-btn.delete-btn { background:#f44336; color:#fff }
 .empty { color:#666; margin-top:12px }
 .us-badge { display:inline-block; background:#f0f6ff; color:#1a202c; padding:4px 8px; margin-right:6px; border-radius:6px; font-size:0.9em }
+.status-badge { display:inline-block; padding:4px 10px; border-radius:4px; font-size:0.85em; font-weight:600 }
+.status-planned { background:#e8f5e9; color:#388e3c }
+.status-in-progress { background:#fff3e0; color:#f57c00 }
+.status-completed { background:#e3f2fd; color:#1976d2 }
 </style>

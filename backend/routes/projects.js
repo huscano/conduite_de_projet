@@ -396,7 +396,7 @@ router.patch('/:id/sprints/:sprintId', auth, async (req, res) => {
     const sprint = await Sprint.findOne({ projectId: project._id, sprintId });
     if (!sprint) return res.status(404).json({ error: 'Sprint introuvable' });
 
-    // Update fields if provided
+      // Update fields if provided
     if (name !== undefined) {
       const trimmedName = name.trim();
       if (!trimmedName) return res.status(400).json({ error: 'Le nom ne peut pas être vide' });
@@ -413,6 +413,20 @@ router.patch('/:id/sprints/:sprintId', auth, async (req, res) => {
         return res.status(400).json({ error: 'Statut invalide. Valeurs: Planned | In Progress | Completed' });
       }
       sprint.status = status;
+    }
+
+    // Allow updating associated userStories (issueIds array)
+    if (req.body.userStories !== undefined) {
+      const userStories = req.body.userStories;
+      if (!Array.isArray(userStories)) {
+        return res.status(400).json({ error: 'userStories doit être un tableau d\'IDs (issueId)' });
+      }
+      // Parse to numbers and filter invalid
+      const parsed = userStories.map(us => Number(us)).filter(n => !Number.isNaN(n));
+      // Ensure the provided issueIds belong to this project
+      const existing = await UserStory.find({ projectId: project._id, issueId: { $in: parsed } }).select('issueId');
+      const existingIds = existing.map(e => e.issueId);
+      sprint.userStories = existingIds;
     }
 
     await sprint.save();
