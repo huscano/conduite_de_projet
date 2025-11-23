@@ -32,9 +32,10 @@
           <th>US associée</th>
           <th>Créé par</th>
           <th>Date</th>
-          <th>Actions</th>
-          <th>attribuer à</th>
+          <th>Statut</th>
+          <th>Attribuer à</th>
           <th>Testeur</th>
+          <th>Actions</th>
         </tr>
       </thead>
       <tbody>
@@ -46,35 +47,36 @@
           <td>{{ getCreatorEmail(t) }}</td>
           <td>{{ formatDate(t.createdAt) }}</td>
           <td>
-            <button class="small-btn modify-btn" @click="openEditModal(t)"> Modifier </button>
-            <button class="small-btn" @click="deleteTask(t)"> Supprimer </button>
-            </td>
+            <span
+              :class="['status-badge',
+                t.status === 'validated' ? 'validated' :
+                t.status === 'in-progress' ? 'in-progress' : 'open']"
+            >
+              {{ t.status === 'validated' ? 'Validée' : (t.status === 'in-progress' ? 'En cours' : 'Ouverte') }}
+            </span>
+          </td>
           <td>
             <button
-              v-if="!t.developerId"
+              v-if="!t.developerId && isDeveloper"
               class="small-btn assign-btn"
               :disabled="assigningIds[t._id || t.taskId]"
               @click="assignTask(t)"
             >S'attribuer</button>
-            <button
+            <button 
               v-else-if="isCurrentUserAssigned(t)"
               class="small-btn unassign-btn"
               :disabled="assigningIds[t._id || t.taskId]"
               @click="unassignTask(t)"
             >Se désattribuer</button>
-            <span v-if="t.developerId" class="assigned"> Assigné </span>
-            <span v-else class="assigned"> Non attribué </span>
+            <span v-if="t.developerId" class="assigned">
+              {{ devName(t) }}
+            </span>
+            <span v-else class="assigned">Non attribué</span>
           </td>
           <td>
-            <!-- Bouton pour ouvrir le menu déroulant -->
-            <button
-              class="small-btn"
-              @click="toggleTesterDropdown(t._id || t.taskId)"
-            >
+            <button class="small-btn" @click="toggleTesterDropdown(t._id || t.taskId)">
               {{ testerDropdownVisible[t._id || t.taskId] ? 'Fermer' : 'Éditer' }}
             </button>
-
-            <!-- Menu déroulant pour définir ou dé-assigner un testeur -->
             <div v-if="testerDropdownVisible[t._id || t.taskId]" class="dropdown">
               <select
                 v-model="selectedTester[t._id || t.taskId]"
@@ -90,9 +92,23 @@
                 </option>
               </select>
             </div>
-            <span v-if="t.testerId">
+            <span v-if="t.testerId && typeof t.testerId === 'object'">
               {{ t.testerId.nom }} {{ t.testerId.prenom }}
             </span>
+          </td>
+          <td>
+            <button class="small-btn modify-btn" @click="openEditModal(t)">Modifier</button>
+            <button class="small-btn" @click="deleteTask(t)">Supprimer</button>
+            <button
+              v-if="isCurrentUserAssigned(t) && t.status !== 'validated'"
+              class="small-btn validate-btn"
+              @click="validateTask(t)"
+            >Marquer validée</button>
+            <button
+              v-if="isCurrentUserAssigned(t) && t.status === 'validated' && (isModerator || isAdmin)"
+              class="small-btn reopen-btn"
+              @click="reopenTask(t)"
+            >Réouvrir</button>
           </td>
         </tr>
       </tbody>
@@ -119,6 +135,8 @@ const showForm = ref(false);
 const project = ref(null);
 const currentUserId = ref(null);
 const isDeveloper = ref(false);
+const isModerator = ref(false);
+const isAdmin = ref(false); // à définir selon la logique de l'application
 const assigningIds = ref({});
 const showEditModal = ref(false);
 const selectedTask = ref(null);
@@ -146,26 +164,24 @@ const fetchTasks = async () => {
 
 const fetchProject = async () => {
   try {
-    if (!projectId) return;
-    const token = localStorage.getItem('token');
-    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
     const res = await axios.get(`/api/projects/${projectId}`);
     project.value = res.data;
-    // decode token to get current user id
-    const tokenRaw = localStorage.getItem('token');
-    if (tokenRaw) {
-      try {
-        const payload = JSON.parse(atob(tokenRaw.split('.')[1]));
-        currentUserId.value = payload.id || payload._id || null;
-      } catch {
-        currentUserId.value = null;
-      }
+    const token = localStorage.getItem('token');
+    if (token) {
+      const payload = JSON.parse(atob(token.split('.')[1]));
+      currentUserId.value = payload.id || payload._id;
     }
-    isDeveloper.value = (project.value && currentUserId.value)
-      ? (project.value.membres || []).some(m => m.user._id === currentUserId.value && m.job === 'Developper')
-      : false;
-  } catch (err) {
-    console.warn('Unable to fetch project', err);
+    isModerator.value = (project.value.membres || []).some(m =>
+      m.user._id === currentUserId.value && m.role === 'Modérateur'
+    );
+    isDeveloper.value = (project.value.membres || []).some(m =>
+      m.user._id === currentUserId.value && m.job === 'Developper'
+    );
+    isAdmin.value = (project.value.membres || []).some(m =>
+      m.user._id === currentUserId.value && m.role === 'Admin'
+    );
+  } catch (e) {
+    error.value = e.response?.data?.error || 'Erreur chargement projet';
   }
 };
 
@@ -299,6 +315,25 @@ const unassignTask = async (t) => {
   }
 };
 
+const validateTask = async (t) => {
+  try {
+    await axios.patch(`/api/projects/${projectId}/tasks/${t.taskId}/validate`);
+    await fetchTasks();
+  } catch (err) {
+    console.error('Erreur validate task', err);
+    alert(err.response?.data?.error || 'Erreur validation');
+  }
+};
+
+const reopenTask = async (t) => {
+  try {
+    await axios.patch(`/api/projects/${projectId}/tasks/${t.taskId}/reopen`);
+    await fetchTasks();
+  } catch (err) {
+    alert(err.response?.data?.error || 'Erreur réouverture');
+  }
+};
+
 const openEditModal = (task) => {
   selectedTask.value = task;
   showEditModal.value = true;
@@ -307,6 +342,17 @@ const openEditModal = (task) => {
 const onTaskUpdated = async (updated) => {
   showEditModal.value = false;
   await fetchTasks();
+};
+
+const devName = (t) => {
+  const d = t.developerId;
+  if (!d) return '';
+  if (typeof d === 'string') {
+    // fallback: trouver membre dans project
+    const m = (project.value?.membres || []).find(x => x.user._id === d);
+    return m ? `${m.user.prenom || ''} ${m.user.nom || ''}`.trim() : d;
+  }
+  return `${d.prenom || ''} ${d.nom || ''}`.trim() || d.email || '';
 };
 </script>
 
@@ -320,13 +366,21 @@ const onTaskUpdated = async (updated) => {
 .tasks-table { width:100%; border-collapse:collapse; margin-top:12px }
 .tasks-table th, .tasks-table td { border:1px solid #eee; padding:8px; text-align:left }
 .small-btn { background:#eee; border-radius:6px; padding:6px 8px; cursor:pointer; border:none; margin-right:4px }
-.small-btn:hover { background:#ddd }
+.small-btn:hover { background:#ddd; color: black }
 .modify-btn { background:#2b6cb0; color:#fff }
 .modify-btn:hover { background:#1f5a91 }
+.delete-btn { background:#e53e3e; color:#fff }
+.delete-btn:hover { background:#c53030 }
 .error { color:#b00020; margin-top:8px }
 .assign-btn { background:#2b6cb0; color:#fff }
 .assign-btn:disabled { opacity:0.6; cursor:not-allowed }
 .unassign-btn { background:#f39c12; color:#fff }
 .unassign-btn:disabled { opacity:0.6; cursor:not-allowed }
 .assigned { margin-left:8px; color:#2b6cb0; font-weight:600 }
+.status-badge { padding:4px 8px; border-radius:12px; font-size:0.875rem; font-weight:500; display:inline-block; margin-right:8px }
+.validated { background:#c6f6d5; color:#2f855a }
+.in-progress { background:#fff5b0; color:#975a16 }
+.open { background:#fefcbf; color:#7f9b2a }
+.reopen-btn { background:#f59e0b; color:#fff }
+.reopen-btn:hover { background:#d97706 }
 </style>

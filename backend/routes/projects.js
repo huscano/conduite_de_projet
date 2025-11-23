@@ -3,7 +3,7 @@ import Project from "../models/Project.js";
 import User from "../models/User.js";
 import UserStory from "../models/UserStory.js";
 import Sprint from "../models/Sprint.js";
-import Task from "../models/Task.js";
+import Task from '../models/Task.js'; // assurez-vous que le modèle existe
 import authMiddleware from "../middleware/authMiddleware.js";
 import auth from "../middleware/auth.js";
 
@@ -637,8 +637,7 @@ router.get('/:id/tasks', auth, async (req, res) => {
 
     const tasks = await Task.find({ projectId: project._id }).sort({ userStoryId: 1, taskId: 1 }).populate('createdBy', 'email firstName lastName');
     res.json(tasks);
-  } catch (error) {
-    console.error('Erreur get tasks:', error);
+  } catch (e) {
     res.status(500).json({ error: 'Erreur serveur' });
   }
 });
@@ -813,6 +812,82 @@ router.patch('/:id/tasks/:taskId/set-tester', auth, async (req, res) => {
     res.status(200).json({ message: 'Testeur défini avec succès', task });
   } catch (error) {
     console.error('Erreur set-tester:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// Validate a task (Developper assigned only)
+router.patch('/:id/tasks/:taskId/validate', auth, async (req, res) => {
+  try {
+    const { id, taskId } = req.params;
+    const project = await Project.findById(id);
+    if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
+
+    const member = (project.membres || []).find(m => m.user.toString() === req.user.id.toString() && m.job === 'Developper');
+    if (!member) return res.status(403).json({ error: 'Accès refusé: Developper requis' });
+
+    // chercher par taskId numérique ou _id
+    let task = await Task.findOne({ projectId: project._id, taskId: Number(taskId) });
+    if (!task) task = await Task.findOne({ projectId: project._id, _id: taskId });
+    if (!task) return res.status(404).json({ error: 'Tâche introuvable' });
+
+    if (!task.developerId || task.developerId.toString() !== req.user.id.toString()) {
+      return res.status(403).json({ error: 'Non assigné à cette tâche' });
+    }
+
+    task.status = 'validated';
+    await task.save();
+
+    const populated = await Task.findById(task._id)
+      .populate('developerId', 'email nom prenom')
+      .populate('testerId', 'email nom prenom');
+
+    res.json(populated);
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// Réouvrir une tâche (Modérateur + développeur assigné uniquement)
+router.patch('/:id/tasks/:taskId/reopen', auth, async (req, res) => {
+  try {
+    const { id, taskId } = req.params;
+    const project = await Project.findById(id);
+    if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
+
+    // Vérifier rôle Modérateur
+    const isMod = (project.membres || []).some(m =>
+      m.user.toString() === req.user.id.toString() && ( m.role === 'Modérateur' || m.role === 'Admin' )
+    );
+    if (!isMod) return res.status(403).json({ error: 'Accès refusé: Modérateur requis' });
+
+    // Chercher tâche
+    let task = await Task.findOne({ projectId: project._id, taskId: Number(taskId) });
+    if (!task) task = await Task.findOne({ projectId: project._id, _id: taskId });
+    if (!task) return res.status(404).json({ error: 'Tâche introuvable' });
+
+    // Vérifier statut actuel
+    if (task.status !== 'validated') {
+      return res.status(400).json({ error: 'Tâche non dans un état fermé (validated)' });
+    }
+
+    // Vérifier que l’utilisateur est le développeur assigné
+    if (!task.developerId || task.developerId.toString() !== req.user.id.toString()) {
+      return res.status(403).json({ error: 'Vous devez être le développeur assigné' });
+    }
+
+    // Réouvrir
+    task.status = 'open';
+    await task.save();
+
+    const populated = await Task.findById(task._id)
+      .populate('developerId', 'email nom prenom')
+      .populate('testerId', 'email nom prenom');
+
+    res.json(populated);
+  } catch (e) {
+    console.error('Erreur reopen task:', e);
     res.status(500).json({ error: 'Erreur serveur' });
   }
 });
