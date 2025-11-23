@@ -5,9 +5,9 @@
         <h1>Issues (US)</h1>
         <router-link v-if="projectId" :to="`/projects/${projectId}`" class="btn-link small">← Retour au projet</router-link>
       </div>
-      <div class="header-actions">
-        <input class="search" v-model="searchQuery" placeholder="Rechercher par titre, description, auteur..." />
-        <div class="sort-controls">
+    <div class="header-actions">
+      <input class="search" v-model="searchQuery" placeholder="Rechercher par titre, description, auteur..." />
+      <div class="sort-controls">
           <label>Tri:</label>
           <select v-model="sortKey">
             <option value="issueId">ID</option>
@@ -44,8 +44,16 @@
         <tr v-for="iss in filteredIssues" :key="iss._id || iss.id || iss.issueId">
           <td>{{ getIssueId(iss) }}</td>
           <td>{{ iss.title }}</td>
-          <td>{{ iss.priority || 'Medium' }}</td>
-          <td>{{ iss.status || 'Open' }}</td>
+          <td>
+            <span :class="['priority-badge', 'priority-' + (iss.priority || 'Medium').toLowerCase()]">
+              {{ iss.priority || 'Medium' }}
+            </span>
+          </td>
+          <td>
+            <span :class="['status-badge', 'status-' + (iss.status || 'Open').toLowerCase().replace(/ /g,'-')]">
+              {{ iss.status || 'Open' }}
+            </span>
+          </td>
           <td>{{ getAuthorLabel(iss) }}</td>
           <td>{{ formatDate(iss.createdAt) }}</td>
           <td>
@@ -131,7 +139,13 @@ const fetchProjectAndUser = async () => {
   }
 };
 
-const openModal = () => { showModal.value = true; };
+const openModal = () => {
+  if (!isProductOwner.value) {
+    alert('Seul le Product Owner peut créer des User Stories');
+    return;
+  }
+  showModal.value = true;
+};
 const closeModal = () => { showModal.value = false; };
 
 const openEditModal = (issue) => {
@@ -246,17 +260,8 @@ const filteredIssues = computed(() => {
 });
 
 const canDelete = (iss) => {
-  try {
-    if (isProductOwner.value) return true;
-    const authUser = currentUser.value;
-    if (!authUser) return false;
-    const createdBy = iss.createdBy;
-    if (!createdBy) return false;
-    // createdBy may be id string or object with _id
-    const cb = (typeof createdBy === 'string') ? createdBy : (createdBy._id || createdBy.id || createdBy);
-    const au = authUser._id || authUser.id || authUser;
-    return String(cb) === String(au);
-  } catch (e) { return false; }
+  // Only Product Owner can delete User Stories in the UI
+  return isProductOwner.value;
 };
 
 const canEdit = (iss) => {
@@ -339,4 +344,11 @@ input, textarea { width:100%; padding:8px; border:1px solid #ccc; border-radius:
 .search { padding:6px 8px; border:1px solid #ccc; border-radius:6px }
 .sort-controls { display:flex; gap:8px; align-items:center }
 .loader { color:#2b6cb0; margin:8px 0 }
+.priority-badge, .status-badge { display:inline-block; padding:4px 10px; border-radius:4px; font-size:0.85em; font-weight:600 }
+.priority-low { background:#e3f2fd; color:#1976d2 }
+.priority-medium { background:#fff3e0; color:#f57c00 }
+.priority-high { background:#ffebee; color:#d32f2f }
+.status-open { background:#e8f5e9; color:#388e3c }
+.status-in-progress { background:#fff3e0; color:#f57c00 }
+.status-done { background:#e3f2fd; color:#1976d2 }
 </style>

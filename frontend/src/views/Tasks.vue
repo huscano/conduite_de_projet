@@ -5,12 +5,10 @@
         <h1>Tâches</h1>
         <router-link v-if="projectId" class="btn-link small" :to="`/projects/${projectId}`">← Retour au projet</router-link>
       </div>
-      <button class="btn" @click="showForm = !showForm">Nouvelle Tâche</button>
+  <button class="btn primary" @click="openModal">Nouvelle Tâche</button>
     </div>
 
-    <div v-if="showForm" class="new-task-form">
-      <TaskForm :projectId="projectId" @created="onCreated" @cancel="onCancel" />
-    </div>
+    <CreateTaskModal v-if="showModal" :projectId="projectId" @created="onCreated" @cancel="onCancel" />
 
     <EditTaskModal
       :task="selectedTask"
@@ -33,7 +31,7 @@
           <th>Créé par</th>
           <th>Date</th>
           <th>Statut</th>
-          <th>Attribuer à</th>
+          <th>Attribution</th>
           <th>Testeur</th>
           <th>Actions</th>
         </tr>
@@ -121,7 +119,7 @@
 <script setup>
 import { ref, onMounted } from 'vue';
 import axios from 'axios';
-import TaskForm from '../components/TaskForm.vue';
+import CreateTaskModal from '../components/CreateTaskModal.vue';
 import EditTaskModal from '../components/EditTaskModal.vue';
 import { useRoute } from 'vue-router';
 
@@ -132,6 +130,8 @@ const tasks = ref([]);
 const loading = ref(false);
 const error = ref('');
 const showForm = ref(false);
+const showModal = ref(false);
+const isProductOwner = ref(false);
 const project = ref(null);
 const currentUserId = ref(null);
 const isDeveloper = ref(false);
@@ -198,11 +198,19 @@ const fetchDevelopers = async () => {
 };
 
 const onCreated = async (created) => {
-  showForm.value = false;
+    showModal.value = false;
   await fetchTasks();
 };
 
-const onCancel = () => { showForm.value = false; };
+const onCancel = () => { showModal.value = false; };
+
+const openModal = () => {
+  if (!isProductOwner.value) {
+    alert('Seul le Product Owner peut créer des tâches');
+    return;
+  }
+  showModal.value = true;
+};
 
 const getCreatorEmail = (t) => {
   const cb = t.createdBy;
