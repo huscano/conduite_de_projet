@@ -260,17 +260,8 @@ const filteredIssues = computed(() => {
 });
 
 const canDelete = (iss) => {
-  try {
-    if (isProductOwner.value) return true;
-    const authUser = currentUser.value;
-    if (!authUser) return false;
-    const createdBy = iss.createdBy;
-    if (!createdBy) return false;
-    // createdBy may be id string or object with _id
-    const cb = (typeof createdBy === 'string') ? createdBy : (createdBy._id || createdBy.id || createdBy);
-    const au = authUser._id || authUser.id || authUser;
-    return String(cb) === String(au);
-  } catch (e) { return false; }
+  // Only Product Owner can delete User Stories in the UI
+  return isProductOwner.value;
 };
 
 const canEdit = (iss) => {
