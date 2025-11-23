@@ -5,12 +5,10 @@
         <h1>Tâches</h1>
         <router-link v-if="projectId" class="btn-link small" :to="`/projects/${projectId}`">← Retour au projet</router-link>
       </div>
-      <button class="btn" @click="showForm = !showForm">Nouvelle Tâche</button>
+  <button class="btn primary" @click="openModal">Nouvelle Tâche</button>
     </div>
 
-    <div v-if="showForm" class="new-task-form">
-      <TaskForm :projectId="projectId" @created="onCreated" @cancel="onCancel" />
-    </div>
+    <CreateTaskModal v-if="showModal" :projectId="projectId" @created="onCreated" @cancel="onCancel" />
 
     <EditTaskModal
       :task="selectedTask"
@@ -32,9 +30,9 @@
           <th>US associée</th>
           <th>Créé par</th>
           <th>Date</th>
-          <th>Actions</th>
-          <th>attribuer à</th>
+          <th>Attribution</th>
           <th>Testeur</th>
+          <th>Actions</th>
         </tr>
       </thead>
       <tbody>
@@ -45,10 +43,6 @@
           <td>{{ t.userStoryId }}</td>
           <td>{{ getCreatorEmail(t) }}</td>
           <td>{{ formatDate(t.createdAt) }}</td>
-          <td>
-            <button class="small-btn modify-btn" @click="openEditModal(t)"> Modifier </button>
-            <button class="small-btn" @click="deleteTask(t)"> Supprimer </button>
-            </td>
           <td>
             <button
               v-if="!t.developerId"
@@ -94,6 +88,10 @@
               {{ t.testerId.nom }} {{ t.testerId.prenom }}
             </span>
           </td>
+          <td>
+            <button class="small-btn modify-btn" @click="openEditModal(t)"> Modifier </button>
+            <button v-if="isProductOwner" class="small-btn delete-btn" @click="deleteTask(t)"> Supprimer </button>
+          </td>
         </tr>
       </tbody>
     </table>
@@ -105,7 +103,7 @@
 <script setup>
 import { ref, onMounted } from 'vue';
 import axios from 'axios';
-import TaskForm from '../components/TaskForm.vue';
+import CreateTaskModal from '../components/CreateTaskModal.vue';
 import EditTaskModal from '../components/EditTaskModal.vue';
 import { useRoute } from 'vue-router';
 
@@ -116,6 +114,8 @@ const tasks = ref([]);
 const loading = ref(false);
 const error = ref('');
 const showForm = ref(false);
+const showModal = ref(false);
+const isProductOwner = ref(false);
 const project = ref(null);
 const currentUserId = ref(null);
 const isDeveloper = ref(false);
@@ -151,19 +151,14 @@ const fetchProject = async () => {
     if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
     const res = await axios.get(`/api/projects/${projectId}`);
     project.value = res.data;
-    // decode token to get current user id
-    const tokenRaw = localStorage.getItem('token');
-    if (tokenRaw) {
-      try {
-        const payload = JSON.parse(atob(tokenRaw.split('.')[1]));
-        currentUserId.value = payload.id || payload._id || null;
-      } catch {
-        currentUserId.value = null;
-      }
+    // Mirror role detection used in other views: read stored user and find member entry
+    const authUser = JSON.parse(localStorage.getItem('user') || 'null');
+    currentUserId.value = authUser?._id || authUser?.id || null;
+    if (authUser) {
+      const me = (res.data.membres || []).find(m => m.user && m.user._id === authUser._id);
+      if (me && me.job === 'Product Owner') isProductOwner.value = true;
+      if (me && me.job === 'Developper') isDeveloper.value = true;
     }
-    isDeveloper.value = (project.value && currentUserId.value)
-      ? (project.value.membres || []).some(m => m.user._id === currentUserId.value && m.job === 'Developper')
-      : false;
   } catch (err) {
     console.warn('Unable to fetch project', err);
   }
@@ -182,11 +177,19 @@ const fetchDevelopers = async () => {
 };
 
 const onCreated = async (created) => {
-  showForm.value = false;
+    showModal.value = false;
   await fetchTasks();
 };
 
-const onCancel = () => { showForm.value = false; };
+const onCancel = () => { showModal.value = false; };
+
+const openModal = () => {
+  if (!isProductOwner.value) {
+    alert('Seul le Product Owner peut créer des tâches');
+    return;
+  }
+  showModal.value = true;
+};
 
 const getCreatorEmail = (t) => {
   const cb = t.createdBy;
@@ -329,4 +332,7 @@ const onTaskUpdated = async (updated) => {
 .unassign-btn { background:#f39c12; color:#fff }
 .unassign-btn:disabled { opacity:0.6; cursor:not-allowed }
 .assigned { margin-left:8px; color:#2b6cb0; font-weight:600 }
+.btn { background:#2b6cb0; color:#fff; padding:8px 12px; border-radius:6px; border:none; cursor:pointer }
+.btn.primary { background:#225ea8 }
+.small-btn.delete-btn { background:#f44336; color:#fff }
 </style>

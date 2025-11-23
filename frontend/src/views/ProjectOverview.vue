@@ -171,7 +171,7 @@ const project = ref(null);
 const loading = ref(true);
 const error = ref('');
 
-const tabs = ['US', 'Sprints', 'Tâches', 'Collaborateurs', 'Résumé'];
+const tabs = ['US', 'Tâches', 'Sprints', 'Collaborateurs', 'Résumé'];
 const activeTab = ref('US');
 
 const issues = ref([]);
