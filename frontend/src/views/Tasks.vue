@@ -45,13 +45,19 @@
           <td>{{ getCreatorEmail(t) }}</td>
           <td>{{ formatDate(t.createdAt) }}</td>
           <td>
-            <span
-              :class="['status-badge',
-                t.status === 'validated' ? 'validated' :
-                t.status === 'in-progress' ? 'in-progress' : 'open']"
-            >
-              {{ t.status === 'validated' ? 'Validée' : (t.status === 'in-progress' ? 'En cours' : 'Ouverte') }}
-            </span>
+            <div class="status-stack">
+              <span
+                :class="['status-badge',
+                  (t.status === 'validated' || t.status === 'tested') ? 'validated' :
+                  t.status === 'in-progress' ? 'in-progress' : 'open']"
+              >
+                {{ (t.status === 'validated' || t.status === 'tested') ? 'Validée' : (t.status === 'in-progress' ? 'En cours' : 'Ouverte') }}
+              </span>
+              <span
+                v-if="t.status === 'tested'"
+                class="status-badge tested"
+              >Testée</span>
+            </div>
           </td>
           <!-- attribution -->
           <td>
@@ -92,10 +98,7 @@
                 </option>
               </select>
             </div>
-            <span v-if="t.testerId">
-              test
-              {{ t.testerId.nom }} {{ t.testerId.prenom }}
-            </span>
+            <span v-if="t.testerId" class="assigned">{{ testerName(t) }}</span>
           </td>
           <!-- actions -->
           <td>
@@ -106,6 +109,11 @@
               class="small-btn validate-btn"
               @click="validateTask(t)"
             >Marquer validée</button>
+            <button
+              v-if="isCurrentUserTester(t) && t.status !== 'tested'"
+              class="small-btn test-btn"
+              @click="markTested(t)"
+            >Marquer testée</button>
             <button
               v-if="isCurrentUserAssigned(t) && t.status === 'validated' && (isModerator || isAdmin)"
               class="small-btn reopen-btn"
@@ -369,6 +377,33 @@ const devName = (t) => {
   }
   return `${d.prenom || ''} ${d.nom || ''}`.trim() || d.email || '';
 };
+
+const isCurrentUserTester = (task) => {
+  if (!task || !task.testerId || !currentUserId.value) return false;
+  const tester = task.testerId;
+  if (typeof tester === 'string') return String(tester) === String(currentUserId.value);
+  return String(tester._id || tester.id || tester) === String(currentUserId.value);
+};
+
+const testerName = (t) => {
+  const x = t.testerId;
+  if (!x) return '';
+  if (typeof x === 'string') {
+    const m = (project.value?.membres || []).find(mm => mm.user._id === x);
+    return m ? `${m.user.prenom || ''} ${m.user.nom || ''}`.trim() : x;
+  }
+  return `${x.prenom || ''} ${x.nom || ''}`.trim() || x.email || '';
+};
+
+const markTested = async (t) => {
+  try {
+    await axios.patch(`/api/projects/${projectId}/tasks/${t.taskId}/tested`);
+    await fetchTasks();
+  } catch (err) {
+    console.error('Erreur tested task', err);
+    alert(err.response?.data?.error || 'Erreur marquage testé');
+  }
+};
 </script>
 
 <style scoped>
@@ -402,4 +437,8 @@ const devName = (t) => {
 .open { background:#fefcbf; color:#7f9b2a }
 .reopen-btn { background:#f59e0b; color:#fff }
 .reopen-btn:hover { background:#d97706 }
+.test-btn { background:#0ea5e9; color:#fff }
+.test-btn:hover { background:#0284c7 }
+.tested { background:#bfdbfe; color:#1e40af }
+.status-stack { display:flex; flex-direction:column; gap:4px }
 </style>

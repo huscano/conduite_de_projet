@@ -11,7 +11,7 @@ const taskSchema = new mongoose.Schema({
   testerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   status: {
     type: String,
-    enum: ['open', 'in-progress', 'validated'], // ajout 'validated'
+    enum: ['open', 'in-progress', 'validated', 'tested'],
     default: 'open'
   },
   createdAt: { type: Date, default: Date.now }

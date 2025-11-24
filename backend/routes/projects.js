@@ -649,7 +649,11 @@ router.get('/:id/tasks', auth, async (req, res) => {
 
     if (!isMember) return res.status(403).json({ error: 'Accès refusé: membre du projet requis' });
 
-    const tasks = await Task.find({ projectId: project._id }).sort({ userStoryId: 1, taskId: 1 }).populate('createdBy', 'email firstName lastName');
+    const tasks = await Task.find({ projectId: project._id })
+      .sort({ userStoryId: 1, taskId: 1 })
+      .populate('createdBy', 'email nom prenom firstName lastName')
+      .populate('developerId', 'email nom prenom firstName lastName')
+      .populate('testerId', 'email nom prenom firstName lastName');
     res.json(tasks);
   } catch (e) {
     res.status(500).json({ error: 'Erreur serveur' });
@@ -799,7 +803,8 @@ router.patch('/:id/tasks/:taskId', auth, async (req, res) => {
 router.patch('/:id/tasks/:taskId/set-tester', auth, async (req, res) => {
   try {
     const { testerId } = req.body;
-    if (!testerId) return res.status(400).json({ error: 'testerId requis' });
+    // Accept null/empty to unassign tester
+    const unassign = testerId === null || testerId === '';
 
     const project = await Project.findById(req.params.id);
     if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
@@ -810,19 +815,30 @@ router.patch('/:id/tasks/:taskId/set-tester', auth, async (req, res) => {
       return res.status(403).json({ error: 'Accès refusé: Product Owner requis' });
     }
 
+    // Find the task by either Mongo _id or numeric taskId
+    let task = await Task.findOne({ _id: req.params.taskId, projectId: req.params.id });
+    if (!task) {
+      const numericId = Number(req.params.taskId);
+      if (!Number.isNaN(numericId)) {
+        task = await Task.findOne({ projectId: req.params.id, taskId: numericId });
+      }
+    }
+    if (!task) return res.status(404).json({ error: 'Tâche non trouvée' });
+
+    if (unassign) {
+      task.testerId = null;
+      await task.save();
+      return res.status(200).json({ message: 'Testeur désassigné', task });
+    }
+
     // Verify that the chosen tester is a developer in the project
     const testerMember = (project.membres || []).find(m => m.user.toString() === testerId && m.job === 'Developper');
     if (!testerMember) {
       return res.status(400).json({ error: "L'utilisateur choisi n'est pas un développeur dans ce projet." });
     }
 
-    // Update the task with the tester
-    const task = await Task.findOne({ _id: req.params.taskId, projectId: req.params.id });
-    if (!task) return res.status(404).json({ error: 'Tâche non trouvée' });
-
     task.testerId = testerId;
     await task.save();
-
     res.status(200).json({ message: 'Testeur défini avec succès', task });
   } catch (error) {
     console.error('Erreur set-tester:', error);
@@ -859,6 +875,37 @@ router.patch('/:id/tasks/:taskId/validate', auth, async (req, res) => {
     res.json(populated);
   } catch (e) {
     console.error(e);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// Mark a task as tested (Assigned tester only)
+router.patch('/:id/tasks/:taskId/tested', auth, async (req, res) => {
+  try {
+    const { id, taskId } = req.params;
+    const project = await Project.findById(id);
+    if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
+
+    // Find task by numeric taskId or _id
+    let task = await Task.findOne({ projectId: project._id, taskId: Number(taskId) });
+    if (!task) task = await Task.findOne({ projectId: project._id, _id: taskId });
+    if (!task) return res.status(404).json({ error: 'Tâche introuvable' });
+
+    // Verify current user is the assigned tester
+    if (!task.testerId || task.testerId.toString() !== req.user.id.toString()) {
+      return res.status(403).json({ error: 'Accès refusé: vous devez être le testeur assigné' });
+    }
+
+    task.status = 'tested';
+    await task.save();
+
+    const populated = await Task.findById(task._id)
+      .populate('developerId', 'email nom prenom')
+      .populate('testerId', 'email nom prenom');
+
+    res.json(populated);
+  } catch (e) {
+    console.error('Erreur tested task:', e);
     res.status(500).json({ error: 'Erreur serveur' });
   }
 });
