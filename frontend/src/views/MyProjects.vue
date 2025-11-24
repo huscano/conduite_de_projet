@@ -13,9 +13,11 @@
 
 		<ul v-if="!loading && projects.length" class="projects-list">
 			<li v-for="p in projects" :key="p._id" class="project-item">
-				<h3><router-link :to="`/projects/${p._id}`">{{ p.nom }}</router-link></h3>
+				<router-link :to="`/projects/${p._id}`" class="project-link">
+				<h3>{{ p.nom }}</h3>
 				<p class="desc">{{ p.description }}</p>
 				<small>Admin: {{ p.adminId?.nom || p.adminId?.email }}</small>
+				</router-link>
 			</li>
 		</ul>
 	</div>
@@ -95,6 +97,10 @@ onMounted(load);
 .projects-list {
   list-style: none;
   padding: 0;
+}
+
+.project-link{
+	  text-decoration: none;
 }
 
 .project-item {

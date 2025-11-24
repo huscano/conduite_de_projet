@@ -92,13 +92,109 @@ const onCancel = () => emits('cancel');
 </script>
 
 <style scoped>
-.modal-backdrop { position:fixed; left:0; top:0; right:0; bottom:0; background:rgba(0,0,0,0.35); display:flex; align-items:center; justify-content:center; z-index:50 }
-.modal { background:#fff; padding:18px; border-radius:8px; width:520px; max-width:92%; box-shadow:0 6px 24px rgba(0,0,0,0.2) }
-.form-group { margin-bottom:10px }
-label { display:block; font-weight:600; margin-bottom:6px }
-input, textarea, select { width:100%; padding:8px; border:1px solid #ccc; border-radius:6px }
-.actions { display:flex; gap:8px; justify-content:flex-end; margin-top:8px }
-.btn { padding:8px 12px; border-radius:6px; border:none; cursor:pointer }
-.btn.primary { background:#2b6cb0; color:#fff }
-.error { color:#b00020; margin-top:8px }
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+  padding: 12px;
+}
+
+.modal {
+  background: #ffffff;
+  padding: 24px;
+  border-radius: 12px;
+  width: 520px;
+  max-width: 92%;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.25);
+  animation: fadeIn 0.15s ease-in-out;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.modal h3 {
+  margin-top: 0;
+  margin-bottom: 16px;
+  font-size: 1.6rem;
+  color: #1a202c;
+}
+
+.form-group {
+  margin-bottom: 14px;
+}
+
+label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 6px;
+  color: #1a202c;
+}
+
+input, textarea, select {
+  width: 95%;
+  margin: 0 auto;
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+#priority {
+  width: 50%;
+}
+
+input:focus, textarea:focus, select:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+  outline: none;
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+.btn {
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+  font-weight: 500;
+  transition: background 0.2s, transform 0.1s;
+}
+
+.btn:hover {
+  transform: translateY(-1px);
+}
+
+.btn.primary {
+  background: #2b6cb0;
+  color: #fff;
+}
+
+.btn:not(.primary) {
+  background: #edf2f7;
+  color: #1a202c;
+}
+
+.btn:not(.primary):hover {
+  background: #e2e8f0;
+}
+
+.error {
+  color: #b00020;
+  margin-top: 12px;
+  font-weight: 500;
+  font-size: 0.9rem;
+}
+
 </style>

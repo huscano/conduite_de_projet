@@ -1,4 +1,5 @@
 <template>
+  <Navbar />
   <div class="tasks-page">
     <div class="header">
       <div class="header-left">
@@ -106,6 +107,8 @@ import axios from 'axios';
 import CreateTaskModal from '../components/CreateTaskModal.vue';
 import EditTaskModal from '../components/EditTaskModal.vue';
 import { useRoute } from 'vue-router';
+import Navbar from '../components/Navbar.vue';
+
 
 const route = useRoute();
 const projectId = route.params.id || null;

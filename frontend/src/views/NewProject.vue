@@ -1,4 +1,5 @@
 <template>
+	<Navbar />
 	<div class="new-project">
 		<h1>Nouveau projet</h1>
 
@@ -28,6 +29,8 @@
 import { reactive, ref } from 'vue';
 import axios from 'axios';
 import { useRouter } from 'vue-router';
+import Navbar from '../components/Navbar.vue';
+
 
 const router = useRouter();
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';

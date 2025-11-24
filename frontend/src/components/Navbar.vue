@@ -1,7 +1,7 @@
 <template>
   <nav class="navbar">
     <div class="nav-left">
-      <div class="logo">Jira Du Pauvre</div>
+        <a class="logo" @click="goToProjects">Jira Du Pauvre</a>
     </div>
 
     <div class="nav-right">
@@ -77,6 +77,9 @@ const initials = computed(() => {
   margin-left: 50px;
   font-weight: 700;
   color: rgba(255, 255, 255, 0.9); /* Couleur du logo */
+}
+.logo:hover {
+  cursor: pointer;
 }
 
 /* Bouton Mes projets */
