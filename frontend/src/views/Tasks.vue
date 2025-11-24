@@ -110,6 +110,9 @@ import { useRoute } from 'vue-router';
 const route = useRoute();
 const projectId = route.params.id || null;
 
+// URL de l'API selon Docker / localhost
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+
 const tasks = ref([]);
 const loading = ref(false);
 const error = ref('');
@@ -130,11 +133,10 @@ const fetchTasks = async () => {
   loading.value = true;
   try {
     if (!projectId) return;
-    const token = localStorage.getItem('token');
-    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-    const res = await axios.get(`/api/projects/${projectId}/tasks`);
+    const res = await axios.get(`${API_URL}/api/projects/${projectId}/tasks`, {
+      headers: getAuthHeaders()
+    });
     tasks.value = res.data || [];
-    // already sorted server-side by userStoryId asc
     error.value = '';
   } catch (err) {
     console.error('Erreur fetch tasks', err);
@@ -144,12 +146,13 @@ const fetchTasks = async () => {
   }
 };
 
+// 📌 FETCH PROJECT + current user info
 const fetchProject = async () => {
   try {
     if (!projectId) return;
-    const token = localStorage.getItem('token');
-    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-    const res = await axios.get(`/api/projects/${projectId}`);
+    const res = await axios.get(`${API_URL}/api/projects/${projectId}`, {
+      headers: getAuthHeaders()
+    });
     project.value = res.data;
     // Mirror role detection used in other views: read stored user and find member entry
     const authUser = JSON.parse(localStorage.getItem('user') || 'null');
@@ -191,17 +194,29 @@ const openModal = () => {
   showModal.value = true;
 };
 
+// 📌 UTILITAIRES
 const getCreatorEmail = (t) => {
   const cb = t.createdBy;
   if (!cb) return '-';
   if (typeof cb === 'string') return cb;
   return cb.email || cb._id || '-';
 };
+const formatDate = (d) => {
+  try {
+    const date = new Date(d);
+    return date.toLocaleDateString('fr-FR');
+  } catch {
+    return d;
+  }
+};
 
+// 📌 TASK ACTIONS
 const deleteTask = async (t) => {
   if (!confirm('Supprimer cette tâche ?')) return;
   try {
-    await axios.delete(`/api/projects/${projectId}/tasks/${t.taskId}`);
+    await axios.delete(`${API_URL}/api/projects/${projectId}/tasks/${t.taskId}`, {
+      headers: getAuthHeaders()
+    });
     await fetchTasks();
   } catch (err) {
     console.error('Erreur delete task', err);
@@ -257,7 +272,6 @@ onMounted(async () => {
 });
 
 const assignTask = async (t) => {
-  // only show button if user is developer; server enforces it
   if (!isDeveloper.value) {
     alert("Seuls les Developper peuvent s'attribuer des tâches.");
     return;
@@ -265,11 +279,31 @@ const assignTask = async (t) => {
   const key = t._id || t.taskId;
   assigningIds.value = { ...assigningIds.value, [key]: true };
   try {
-    await axios.patch(`/api/projects/${projectId}/tasks/${t.taskId}/assign`);
+    await axios.patch(`${API_URL}/api/projects/${projectId}/tasks/${t.taskId}/assign`, null, {
+      headers: getAuthHeaders()
+    });
     await fetchTasks();
   } catch (err) {
     console.error('Erreur assign task', err);
-    alert(err.response?.data?.error || 'Erreur lors de l\'assignation');
+    alert(err.response?.data?.error || "Erreur lors de l'assignation");
+  } finally {
+    const copy = { ...assigningIds.value };
+    delete copy[key];
+    assigningIds.value = copy;
+  }
+};
+
+const unassignTask = async (t) => {
+  const key = t._id || t.taskId;
+  assigningIds.value = { ...assigningIds.value, [key]: true };
+  try {
+    await axios.patch(`${API_URL}/api/projects/${projectId}/tasks/${t.taskId}/unassign`, null, {
+      headers: getAuthHeaders()
+    });
+    await fetchTasks();
+  } catch (err) {
+    console.error('Erreur unassign task', err);
+    alert(err.response?.data?.error || "Erreur lors de la désattribution");
   } finally {
     const copy = { ...assigningIds.value };
     delete copy[key];
@@ -278,40 +312,29 @@ const assignTask = async (t) => {
 };
 
 const isCurrentUserAssigned = (task) => {
-  // developerId may be: null, a string id, or a populated object { _id, email }
   if (!task || !task.developerId || !currentUserId.value) return false;
   const dev = task.developerId;
   if (typeof dev === 'string') return String(dev) === String(currentUserId.value);
-  // try common populated shapes
   return String(dev._id || dev.id || dev) === String(currentUserId.value);
 };
 
-const unassignTask = async (t) => {
-  const key = t._id || t.taskId;
-  assigningIds.value = { ...assigningIds.value, [key]: true };
-  try {
-    await axios.patch(`/api/projects/${projectId}/tasks/${t.taskId}/unassign`);
-    await fetchTasks();
-  } catch (err) {
-    console.error('Erreur unassign task', err);
-    alert(err.response?.data?.error || 'Erreur lors de la désattribution');
-  } finally {
-    const copy = { ...assigningIds.value };
-    delete copy[key];
-    assigningIds.value = copy;
-  }
-};
-
+// 📌 MODAL EDIT
 const openEditModal = (task) => {
   selectedTask.value = task;
   showEditModal.value = true;
 };
-
-const onTaskUpdated = async (updated) => {
+const onTaskUpdated = async () => {
   showEditModal.value = false;
   await fetchTasks();
 };
+
+// 📌 MOUNT
+onMounted(async () => {
+  await fetchProject();
+  await fetchTasks();
+});
 </script>
+
 
 <style scoped>
 .tasks-page { max-width:900px; margin:20px auto; padding:12px }

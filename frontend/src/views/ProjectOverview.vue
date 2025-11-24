@@ -164,9 +164,10 @@
 import { ref, computed, onMounted } from 'vue';
 import axios from 'axios';
 import { useRoute } from 'vue-router';
-// Navbar rendered globally from App.vue
 
 const route = useRoute();
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+
 const project = ref(null);
 const loading = ref(true);
 const error = ref('');
@@ -180,12 +181,15 @@ const tasks = ref([]);
 
 const getIssueId = (iss) => iss.issueId ?? iss.id ?? iss._id ?? '-';
 
+const getAuthHeaders = () => {
+  const token = localStorage.getItem('token');
+  return token ? { Authorization: `Bearer ${token}` } : {};
+};
+
 const fetchIssues = async () => {
+  if (!route.params.id) return;
   try {
-    if (!route.params.id) return;
-    const token = localStorage.getItem('token');
-    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-    const res = await axios.get(`/api/projects/${route.params.id}/issues`);
+    const res = await axios.get(`${API_URL}/api/projects/${route.params.id}/issues`, { headers: getAuthHeaders() });
     issues.value = res.data;
   } catch (err) {
     console.warn('Unable to fetch issues preview', err);
@@ -193,11 +197,9 @@ const fetchIssues = async () => {
 };
 
 const fetchSprints = async () => {
+  if (!route.params.id) return;
   try {
-    if (!route.params.id) return;
-    const token = localStorage.getItem('token');
-    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-    const res = await axios.get(`/api/projects/${route.params.id}/sprints`);
+    const res = await axios.get(`${API_URL}/api/projects/${route.params.id}/sprints`, { headers: getAuthHeaders() });
     sprints.value = res.data;
   } catch (err) {
     console.warn('Unable to fetch sprints preview', err);
@@ -205,11 +207,9 @@ const fetchSprints = async () => {
 };
 
 const fetchTasks = async () => {
+  if (!route.params.id) return;
   try {
-    if (!route.params.id) return;
-    const token = localStorage.getItem('token');
-    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-    const res = await axios.get(`/api/projects/${route.params.id}/tasks`);
+    const res = await axios.get(`${API_URL}/api/projects/${route.params.id}/tasks`, { headers: getAuthHeaders() });
     tasks.value = res.data;
   } catch (err) {
     console.warn('Unable to fetch tasks preview', err);
@@ -224,32 +224,19 @@ const removeLoadingId = ref(null);
 const roleUpdating = ref(null);
 const jobUpdating = ref(false);
 
-function decodeToken() {
+const tokenPayload = (() => {
   const token = localStorage.getItem('token');
   if (!token) return null;
-  try {
-    const payload = JSON.parse(atob(token.split('.')[1]));
-    return payload;
-  } catch {
-    return null;
-  }
-}
-const tokenPayload = decodeToken();
+  try { return JSON.parse(atob(token.split('.')[1])); } catch { return null; }
+})();
 const currentUserId = tokenPayload?.id || tokenPayload?._id || null;
-
-const setAuthHeader = () => {
-  const token = localStorage.getItem('token');
-  if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-};
 
 const load = async () => {
   loading.value = true;
   error.value = '';
   try {
-    setAuthHeader();
-    const res = await axios.get(`/api/projects/${route.params.id}`);
+    const res = await axios.get(`${API_URL}/api/projects/${route.params.id}`, { headers: getAuthHeaders() });
     project.value = res.data;
-    // fetch previews
     await fetchIssues();
     await fetchSprints();
     await fetchTasks();
@@ -260,32 +247,14 @@ const load = async () => {
   }
 };
 
-const isAdmin = computed(() => {
-  if (!project.value || !currentUserId) return false;
-  return project.value.adminId?._id === currentUserId;
-});
-
-const isModerator = computed(() => {
-  if (!project.value || !currentUserId) return false;
-  return (project.value.membres || []).some(
-    m => m.user._id === currentUserId && m.role === 'Modérateur'
-  );
-});
-
+const isAdmin = computed(() => project.value?.adminId?._id === currentUserId);
+const isModerator = computed(() => (project.value?.membres || []).some(m => m.user._id === currentUserId && m.role === 'Modérateur'));
 const isModeratorOnly = computed(() => isModerator.value && !isAdmin.value);
 const canManageMembers = computed(() => isAdmin.value || isModerator.value);
+const isProductOwner = computed(() => (project.value?.membres || []).some(m => m.user._id === currentUserId && m.job === 'Product Owner'));
+const canEditProject = computed(() => isProductOwner.value || isAdmin.value);
 
-const isProductOwner = computed(() => {
-  if (!project.value || !currentUserId) return false;
-  return (project.value.membres || []).some(m => m.user._id === currentUserId && m.job === 'Product Owner');
-});
-
-const canEditProject = computed(() => {
-  // Allow Product Owner or Admin to edit the project
-  return isProductOwner.value || isAdmin.value;
-});
-
-// Edit project (Product Owner or Admin)
+// Edit project
 const editing = ref(false);
 const editName = ref('');
 const editDescription = ref('');
@@ -296,24 +265,15 @@ const startEdit = () => {
   editDescription.value = project.value.description || '';
   editing.value = true;
 };
-
-const cancelEdit = () => {
-  editing.value = false;
-};
-
+const cancelEdit = () => { editing.value = false; };
 const saveEdit = async () => {
   if (!canEditProject.value) return;
-  if (!editName.value || !editName.value.trim()) {
-    alert('Le nom du projet est requis.');
-    return;
-  }
+  if (!editName.value.trim()) return alert('Le nom du projet est requis.');
   try {
-    const token = localStorage.getItem('token');
-    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-    const res = await axios.patch(`/api/projects/${route.params.id}`, {
-      name: editName.value.trim(),
-      description: editDescription.value || ''
-    });
+    const res = await axios.patch(`${API_URL}/api/projects/${route.params.id}`, 
+      { name: editName.value.trim(), description: editDescription.value }, 
+      { headers: getAuthHeaders() }
+    );
     project.value = res.data;
     editing.value = false;
   } catch (err) {
@@ -322,72 +282,54 @@ const saveEdit = async () => {
   }
 };
 
+// Manage members
 const addMember = async () => {
-  memberError.value = '';
-  if (!newMemberEmail.value.trim()) {
-    memberError.value = 'Email requis.';
-    return;
-  }
+  if (!newMemberEmail.value.trim()) return memberError.value = 'Email requis.';
   addLoading.value = true;
+  memberError.value = '';
   try {
-    setAuthHeader();
-    await axios.post(`/api/projects/${route.params.id}/add-member`, {
-      email: newMemberEmail.value.trim(),
-      role: newMemberRole.value
-    });
+    await axios.post(`${API_URL}/api/projects/${route.params.id}/add-member`, 
+      { email: newMemberEmail.value.trim(), role: newMemberRole.value }, 
+      { headers: getAuthHeaders() }
+    );
     newMemberEmail.value = '';
     newMemberRole.value = 'Collaborateur';
     await load();
   } catch (err) {
     memberError.value = err.response?.data?.error || 'Erreur ajout membre.';
-  } finally {
-    addLoading.value = false;
-  }
+  } finally { addLoading.value = false; }
 };
 
 const removeMember = async (userId) => {
-  memberError.value = '';
   removeLoadingId.value = userId;
   try {
-    setAuthHeader();
-    await axios.delete(`/api/projects/${route.params.id}/remove-member/${userId}`);
+    await axios.delete(`${API_URL}/api/projects/${route.params.id}/remove-member/${userId}`, { headers: getAuthHeaders() });
     await load();
   } catch (err) {
     memberError.value = err.response?.data?.error || 'Erreur suppression membre.';
-  } finally {
-    removeLoadingId.value = null;
-  }
+  } finally { removeLoadingId.value = null; }
 };
 
 const updateRole = async (memberId, role) => {
-  if (!isAdmin.value) return; // sécurité
+  if (!isAdmin.value) return;
   roleUpdating.value = memberId;
   try {
-    setAuthHeader();
-    await axios.patch(`/api/projects/${route.params.id}/member-role`, {
-      memberId,
-      role
-    });
+    await axios.patch(`${API_URL}/api/projects/${route.params.id}/member-role`, { memberId, role }, { headers: getAuthHeaders() });
     await load();
   } catch (err) {
     memberError.value = err.response?.data?.error || 'Erreur mise à jour rôle.';
-  } finally {
-    roleUpdating.value = null;
-  }
+  } finally { roleUpdating.value = null; }
 };
 
 const setJob = async (job) => {
   if (!job) return;
   jobUpdating.value = true;
   try {
-    setAuthHeader();
-    await axios.patch(`/api/projects/${route.params.id}/set-job`, { job });
+    await axios.patch(`${API_URL}/api/projects/${route.params.id}/set-job`, { job }, { headers: getAuthHeaders() });
     await load();
   } catch (err) {
     memberError.value = err.response?.data?.error || 'Erreur mise à jour métier.';
-  } finally {
-    jobUpdating.value = false;
-  }
+  } finally { jobUpdating.value = false; }
 };
 
 onMounted(load);
@@ -397,6 +339,7 @@ const formattedDate = computed(() => {
   return new Date(project.value.dateCreation || project.value.createdAt).toLocaleString();
 });
 </script>
+
 
 <style scoped>
 .project-overview { max-width: 900px; margin: 24px auto; padding: 12px }

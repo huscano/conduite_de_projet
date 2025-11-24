@@ -89,7 +89,7 @@ const onSubmit = async () => {
       password: form.password
     };
 
-    const res = await axios.post('/api/auth/register', payload);
+    const res = await axios.post(`${import.meta.env.VITE_API_URL}/api/auth/register`, payload);
 
     // réussite
     // vous pouvez ajuster le comportement selon la réponse de votre back
