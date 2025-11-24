@@ -224,14 +224,6 @@ const deleteTask = async (t) => {
   }
 };
 
-const formatDate = (d) => {
-  try {
-    const date = new Date(d);
-    return date.toLocaleDateString('fr-FR'); // date only, no time
-  } catch {
-    return d;
-  }
-};
 
 const toggleTesterDropdown = (taskId) => {
   testerDropdownVisible.value = {
