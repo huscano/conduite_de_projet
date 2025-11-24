@@ -5,7 +5,7 @@
         <h1>Tâches</h1>
         <router-link v-if="projectId" class="btn-link small" :to="`/projects/${projectId}`">← Retour au projet</router-link>
       </div>
-  <button class="btn primary" @click="openModal">Nouvelle Tâche</button>
+  <button class="small-btn primary" @click="openModal">Nouvelle Tâche</button>
     </div>
 
     <CreateTaskModal v-if="showModal" :projectId="projectId" @created="onCreated" @cancel="onCancel" />
@@ -53,26 +53,28 @@
               {{ t.status === 'validated' ? 'Validée' : (t.status === 'in-progress' ? 'En cours' : 'Ouverte') }}
             </span>
           </td>
+          <!-- attribution -->
           <td>
             <button
               v-if="!t.developerId && isDeveloper"
               class="small-btn assign-btn"
               :disabled="assigningIds[t._id || t.taskId]"
               @click="assignTask(t)"
-            >S'attribuer</button>
+            >Prendre</button>
             <button 
               v-else-if="isCurrentUserAssigned(t)"
               class="small-btn unassign-btn"
               :disabled="assigningIds[t._id || t.taskId]"
               @click="unassignTask(t)"
-            >Se désattribuer</button>
+            >Laisser</button>
             <span v-if="t.developerId" class="assigned">
               {{ devName(t) }}
             </span>
             <span v-else class="assigned">Non attribué</span>
           </td>
+          <!-- testeur -->
           <td>
-            <button class="small-btn" @click="toggleTesterDropdown(t._id || t.taskId)">
+            <button v-if="isProductOwner || isAdmin"  class="small-btn" @click="toggleTesterDropdown(t._id || t.taskId)">
               {{ testerDropdownVisible[t._id || t.taskId] ? 'Fermer' : 'Éditer' }}
             </button>
             <div v-if="testerDropdownVisible[t._id || t.taskId]" class="dropdown">
@@ -90,13 +92,15 @@
                 </option>
               </select>
             </div>
-            <span v-if="t.testerId && typeof t.testerId === 'object'">
+            <span v-if="t.testerId">
+              test
               {{ t.testerId.nom }} {{ t.testerId.prenom }}
             </span>
           </td>
+          <!-- actions -->
           <td>
             <button class="small-btn modify-btn" @click="openEditModal(t)">Modifier</button>
-            <button class="small-btn" @click="deleteTask(t)">Supprimer</button>
+            <button class="small-btn delete-btn" @click="deleteTask(t)">Supprimer</button>
             <button
               v-if="isCurrentUserAssigned(t) && t.status !== 'validated'"
               class="small-btn validate-btn"
@@ -177,6 +181,9 @@ const fetchProject = async () => {
     isDeveloper.value = (project.value.membres || []).some(m =>
       m.user._id === currentUserId.value && m.job === 'Developper'
     );
+    isProductOwner.value = (project.value.membres || []).some(m =>
+      m.user._id === currentUserId.value && m.job === 'Product Owner'
+    );
     isAdmin.value = (project.value.membres || []).some(m =>
       m.user._id === currentUserId.value && m.role === 'Admin'
     );
@@ -205,7 +212,7 @@ const onCreated = async (created) => {
 const onCancel = () => { showModal.value = false; };
 
 const openModal = () => {
-  if (!isProductOwner.value) {
+  if (isProductOwner.value) {
     alert('Seul le Product Owner peut créer des tâches');
     return;
   }
@@ -374,15 +381,19 @@ const devName = (t) => {
 .tasks-table { width:100%; border-collapse:collapse; margin-top:12px }
 .tasks-table th, .tasks-table td { border:1px solid #eee; padding:8px; text-align:left }
 .small-btn { background:#eee; border-radius:6px; padding:6px 8px; cursor:pointer; border:none; margin-right:4px }
-.small-btn:hover { background:#ddd; color: black }
+.small-btn:hover { background:#ddd }
+.small-btn.primary { background:#2b6cb0; color:#fff }
+.small-btn.primary:hover { background:#1f5a91 }
 .modify-btn { background:#2b6cb0; color:#fff }
 .modify-btn:hover { background:#1f5a91 }
 .delete-btn { background:#e53e3e; color:#fff }
 .delete-btn:hover { background:#c53030 }
 .error { color:#b00020; margin-top:8px }
 .assign-btn { background:#2b6cb0; color:#fff }
+.assign-btn:hover { background:#1f5a91 }
 .assign-btn:disabled { opacity:0.6; cursor:not-allowed }
 .unassign-btn { background:#f39c12; color:#fff }
+.unassign-btn:hover { background:#d97706 }
 .unassign-btn:disabled { opacity:0.6; cursor:not-allowed }
 .assigned { margin-left:8px; color:#2b6cb0; font-weight:600 }
 .status-badge { padding:4px 8px; border-radius:12px; font-size:0.875rem; font-weight:500; display:inline-block; margin-right:8px }
