@@ -929,7 +929,7 @@ router.patch('/:id/tasks/:taskId/reopen', auth, async (req, res) => {
     if (!task) return res.status(404).json({ error: 'Tâche introuvable' });
 
     // Vérifier statut actuel
-    if (task.status !== 'validated') {
+    if (task.status !== 'validated' && task.status !== 'tested') {
       return res.status(400).json({ error: 'Tâche non dans un état fermé (validated)' });
     }
 

@@ -105,17 +105,17 @@
             <button class="small-btn modify-btn" @click="openEditModal(t)">Modifier</button>
             <button class="small-btn delete-btn" @click="deleteTask(t)">Supprimer</button>
             <button
-              v-if="isCurrentUserAssigned(t) && t.status !== 'validated'"
+              v-if="isCurrentUserAssigned(t) && (t.status !== 'validated' && t.status !== 'tested')"
               class="small-btn validate-btn"
               @click="validateTask(t)"
-            >Marquer validée</button>
+            >Validée</button>
             <button
               v-if="isCurrentUserTester(t) && t.status !== 'tested'"
               class="small-btn test-btn"
               @click="markTested(t)"
-            >Marquer testée</button>
+            >Testée</button>
             <button
-              v-if="isCurrentUserAssigned(t) && t.status === 'validated' && (isModerator || isAdmin)"
+              v-if="isCurrentUserAssigned(t) && (t.status === 'validated' || t.status === 'tested') && (isModerator || isAdmin)"
               class="small-btn reopen-btn"
               @click="reopenTask(t)"
             >Réouvrir</button>
@@ -414,7 +414,7 @@ const markTested = async (t) => {
 .btn-link.small { display:inline-block; padding:6px 10px; background:#eef6ff; color:#1a202c; border-radius:6px; text-decoration:none; border:1px solid #dbeafe }
 .new-task-form { margin:12px 0; padding:12px; border:1px solid #eee; border-radius:6px }
 .tasks-table { width:100%; border-collapse:collapse; margin-top:12px }
-.tasks-table th, .tasks-table td { border:1px solid #eee; padding:8px; text-align:left }
+.tasks-table th, .tasks-table td { border:3px solid #ffffff; padding:8px; text-align:left }
 .small-btn { background:#eee; border-radius:6px; padding:6px 8px; cursor:pointer; border:none; margin-right:4px }
 .small-btn:hover { background:#ddd }
 .small-btn.primary { background:#2b6cb0; color:#fff }
