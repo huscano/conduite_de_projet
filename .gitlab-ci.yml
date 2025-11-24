@@ -16,10 +16,9 @@ default:
 lint:
   stage: lint
   script:
+    - node -v
     - npm ci
-    # Linter + correction automatique
     - npx eslint . --fix
-    # Vérification finale (échoue si erreurs restantes)
     - npx eslint .
   only:
     - branches
