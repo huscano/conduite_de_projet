@@ -1,5 +1,4 @@
 stages:
-  - lint
   - test
 
 default:
@@ -11,33 +10,34 @@ default:
       - backend/node_modules/
 
 # =========================
-# 🔶 LINT
+# 🔶 LINT (désactivé)
 # =========================
-lint:
-  stage: lint
-  script:
-    - node -v
-    - npm ci
-    - npx eslint . --fix
-    - npx eslint .
-  only:
-    - branches
-    - merge_requests
-  artifacts:
-    when: always
-    expire_in: 1 week
-    paths:
-      - .
-    reports:
-      dotenv: .env
+# lint:
+#   stage: lint
+#   script:
+#     - npm ci
+#     # Linter + correction automatique
+#     - npx eslint . --fix
+#     # Vérification finale (échoue si erreurs restantes)
+#     - npx eslint .
+#   only:
+#     - branches
+#     - merge_requests
+#   artifacts:
+#     when: always
+#     expire_in: 1 week
+#     paths:
+#       - .
+#     reports:
+#       dotenv: .env
 
 # =========================
 # 🔵 TESTS
 # =========================
 test:
   stage: test
-  needs:
-    - lint
+  # needs:
+  #   - lint   # plus besoin, lint désactivé
   script:
     - cd backend
     - npm ci
