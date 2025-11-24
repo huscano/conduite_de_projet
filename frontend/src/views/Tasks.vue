@@ -5,7 +5,7 @@
         <h1>Tâches</h1>
         <router-link v-if="projectId" class="btn-link small" :to="`/projects/${projectId}`">← Retour au projet</router-link>
       </div>
-  <button class="btn primary" @click="openModal">Nouvelle Tâche</button>
+  <button class="small-btn primary" @click="openModal">Nouvelle Tâche</button>
     </div>
 
     <CreateTaskModal v-if="showModal" :projectId="projectId" @created="onCreated" @cancel="onCancel" />
@@ -30,6 +30,7 @@
           <th>US associée</th>
           <th>Créé par</th>
           <th>Date</th>
+          <th>Statut</th>
           <th>Attribution</th>
           <th>Testeur</th>
           <th>Actions</th>
@@ -44,31 +45,44 @@
           <td>{{ getCreatorEmail(t) }}</td>
           <td>{{ formatDate(t.createdAt) }}</td>
           <td>
+            <div class="status-stack">
+              <span
+                :class="['status-badge',
+                  (t.status === 'validated' || t.status === 'tested') ? 'validated' :
+                  t.status === 'in-progress' ? 'in-progress' : 'open']"
+              >
+                {{ (t.status === 'validated' || t.status === 'tested') ? 'Validée' : (t.status === 'in-progress' ? 'En cours' : 'Ouverte') }}
+              </span>
+              <span
+                v-if="t.status === 'tested'"
+                class="status-badge tested"
+              >Testée</span>
+            </div>
+          </td>
+          <!-- attribution -->
+          <td>
             <button
-              v-if="!t.developerId"
+              v-if="!t.developerId && isDeveloper"
               class="small-btn assign-btn"
               :disabled="assigningIds[t._id || t.taskId]"
               @click="assignTask(t)"
-            >S'attribuer</button>
-            <button
+            >Prendre</button>
+            <button 
               v-else-if="isCurrentUserAssigned(t)"
               class="small-btn unassign-btn"
               :disabled="assigningIds[t._id || t.taskId]"
               @click="unassignTask(t)"
-            >Se désattribuer</button>
-            <span v-if="t.developerId" class="assigned"> Assigné </span>
-            <span v-else class="assigned"> Non attribué </span>
+            >Laisser</button>
+            <span v-if="t.developerId" class="assigned">
+              {{ devName(t) }}
+            </span>
+            <span v-else class="assigned">Non attribué</span>
           </td>
+          <!-- testeur -->
           <td>
-            <!-- Bouton pour ouvrir le menu déroulant -->
-            <button
-              class="small-btn"
-              @click="toggleTesterDropdown(t._id || t.taskId)"
-            >
+            <button v-if="isProductOwner || isAdmin"  class="small-btn" @click="toggleTesterDropdown(t._id || t.taskId)">
               {{ testerDropdownVisible[t._id || t.taskId] ? 'Fermer' : 'Éditer' }}
             </button>
-
-            <!-- Menu déroulant pour définir ou dé-assigner un testeur -->
             <div v-if="testerDropdownVisible[t._id || t.taskId]" class="dropdown">
               <select
                 v-model="selectedTester[t._id || t.taskId]"
@@ -84,13 +98,27 @@
                 </option>
               </select>
             </div>
-            <span v-if="t.testerId">
-              {{ t.testerId.nom }} {{ t.testerId.prenom }}
-            </span>
+            <span v-if="t.testerId" class="assigned">{{ testerName(t) }}</span>
           </td>
+          <!-- actions -->
           <td>
-            <button class="small-btn modify-btn" @click="openEditModal(t)"> Modifier </button>
-            <button v-if="isProductOwner" class="small-btn delete-btn" @click="deleteTask(t)"> Supprimer </button>
+            <button class="small-btn modify-btn" @click="openEditModal(t)">Modifier</button>
+            <button class="small-btn delete-btn" @click="deleteTask(t)">Supprimer</button>
+            <button
+              v-if="isCurrentUserAssigned(t) && (t.status !== 'validated' && t.status !== 'tested')"
+              class="small-btn validate-btn"
+              @click="validateTask(t)"
+            >Validée</button>
+            <button
+              v-if="isCurrentUserTester(t) && t.status !== 'tested'"
+              class="small-btn test-btn"
+              @click="markTested(t)"
+            >Testée</button>
+            <button
+              v-if="isCurrentUserAssigned(t) && (t.status === 'validated' || t.status === 'tested') && (isModerator || isAdmin)"
+              class="small-btn reopen-btn"
+              @click="reopenTask(t)"
+            >Réouvrir</button>
           </td>
         </tr>
       </tbody>
@@ -110,9 +138,6 @@ import { useRoute } from 'vue-router';
 const route = useRoute();
 const projectId = route.params.id || null;
 
-// URL de l'API selon Docker / localhost
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
-
 const tasks = ref([]);
 const loading = ref(false);
 const error = ref('');
@@ -122,6 +147,8 @@ const isProductOwner = ref(false);
 const project = ref(null);
 const currentUserId = ref(null);
 const isDeveloper = ref(false);
+const isModerator = ref(false);
+const isAdmin = ref(false); // à définir selon la logique de l'application
 const assigningIds = ref({});
 const showEditModal = ref(false);
 const selectedTask = ref(null);
@@ -133,10 +160,11 @@ const fetchTasks = async () => {
   loading.value = true;
   try {
     if (!projectId) return;
-    const res = await axios.get(`${API_URL}/api/projects/${projectId}/tasks`, {
-      headers: getAuthHeaders()
-    });
+    const token = localStorage.getItem('token');
+    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+    const res = await axios.get(`/api/projects/${projectId}/tasks`);
     tasks.value = res.data || [];
+    // already sorted server-side by userStoryId asc
     error.value = '';
   } catch (err) {
     console.error('Erreur fetch tasks', err);
@@ -146,24 +174,29 @@ const fetchTasks = async () => {
   }
 };
 
-// 📌 FETCH PROJECT + current user info
 const fetchProject = async () => {
   try {
-    if (!projectId) return;
-    const res = await axios.get(`${API_URL}/api/projects/${projectId}`, {
-      headers: getAuthHeaders()
-    });
+    const res = await axios.get(`/api/projects/${projectId}`);
     project.value = res.data;
-    // Mirror role detection used in other views: read stored user and find member entry
-    const authUser = JSON.parse(localStorage.getItem('user') || 'null');
-    currentUserId.value = authUser?._id || authUser?.id || null;
-    if (authUser) {
-      const me = (res.data.membres || []).find(m => m.user && m.user._id === authUser._id);
-      if (me && me.job === 'Product Owner') isProductOwner.value = true;
-      if (me && me.job === 'Developper') isDeveloper.value = true;
+    const token = localStorage.getItem('token');
+    if (token) {
+      const payload = JSON.parse(atob(token.split('.')[1]));
+      currentUserId.value = payload.id || payload._id;
     }
-  } catch (err) {
-    console.warn('Unable to fetch project', err);
+    isModerator.value = (project.value.membres || []).some(m =>
+      m.user._id === currentUserId.value && m.role === 'Modérateur'
+    );
+    isDeveloper.value = (project.value.membres || []).some(m =>
+      m.user._id === currentUserId.value && m.job === 'Developper'
+    );
+    isProductOwner.value = (project.value.membres || []).some(m =>
+      m.user._id === currentUserId.value && m.job === 'Product Owner'
+    );
+    isAdmin.value = (project.value.membres || []).some(m =>
+      m.user._id === currentUserId.value && m.role === 'Admin'
+    );
+  } catch (e) {
+    error.value = e.response?.data?.error || 'Erreur chargement projet';
   }
 };
 
@@ -187,36 +220,24 @@ const onCreated = async (created) => {
 const onCancel = () => { showModal.value = false; };
 
 const openModal = () => {
-  if (!isProductOwner.value) {
+  if (isProductOwner.value) {
     alert('Seul le Product Owner peut créer des tâches');
     return;
   }
   showModal.value = true;
 };
 
-// 📌 UTILITAIRES
 const getCreatorEmail = (t) => {
   const cb = t.createdBy;
   if (!cb) return '-';
   if (typeof cb === 'string') return cb;
   return cb.email || cb._id || '-';
 };
-const formatDate = (d) => {
-  try {
-    const date = new Date(d);
-    return date.toLocaleDateString('fr-FR');
-  } catch {
-    return d;
-  }
-};
 
-// 📌 TASK ACTIONS
 const deleteTask = async (t) => {
   if (!confirm('Supprimer cette tâche ?')) return;
   try {
-    await axios.delete(`${API_URL}/api/projects/${projectId}/tasks/${t.taskId}`, {
-      headers: getAuthHeaders()
-    });
+    await axios.delete(`/api/projects/${projectId}/tasks/${t.taskId}`);
     await fetchTasks();
   } catch (err) {
     console.error('Erreur delete task', err);
@@ -224,6 +245,14 @@ const deleteTask = async (t) => {
   }
 };
 
+const formatDate = (d) => {
+  try {
+    const date = new Date(d);
+    return date.toLocaleDateString('fr-FR'); // date only, no time
+  } catch {
+    return d;
+  }
+};
 
 const toggleTesterDropdown = (taskId) => {
   testerDropdownVisible.value = {
@@ -264,6 +293,7 @@ onMounted(async () => {
 });
 
 const assignTask = async (t) => {
+  // only show button if user is developer; server enforces it
   if (!isDeveloper.value) {
     alert("Seuls les Developper peuvent s'attribuer des tâches.");
     return;
@@ -271,31 +301,11 @@ const assignTask = async (t) => {
   const key = t._id || t.taskId;
   assigningIds.value = { ...assigningIds.value, [key]: true };
   try {
-    await axios.patch(`${API_URL}/api/projects/${projectId}/tasks/${t.taskId}/assign`, null, {
-      headers: getAuthHeaders()
-    });
+    await axios.patch(`/api/projects/${projectId}/tasks/${t.taskId}/assign`);
     await fetchTasks();
   } catch (err) {
     console.error('Erreur assign task', err);
-    alert(err.response?.data?.error || "Erreur lors de l'assignation");
-  } finally {
-    const copy = { ...assigningIds.value };
-    delete copy[key];
-    assigningIds.value = copy;
-  }
-};
-
-const unassignTask = async (t) => {
-  const key = t._id || t.taskId;
-  assigningIds.value = { ...assigningIds.value, [key]: true };
-  try {
-    await axios.patch(`${API_URL}/api/projects/${projectId}/tasks/${t.taskId}/unassign`, null, {
-      headers: getAuthHeaders()
-    });
-    await fetchTasks();
-  } catch (err) {
-    console.error('Erreur unassign task', err);
-    alert(err.response?.data?.error || "Erreur lors de la désattribution");
+    alert(err.response?.data?.error || 'Erreur lors de l\'assignation');
   } finally {
     const copy = { ...assigningIds.value };
     delete copy[key];
@@ -304,29 +314,97 @@ const unassignTask = async (t) => {
 };
 
 const isCurrentUserAssigned = (task) => {
+  // developerId may be: null, a string id, or a populated object { _id, email }
   if (!task || !task.developerId || !currentUserId.value) return false;
   const dev = task.developerId;
   if (typeof dev === 'string') return String(dev) === String(currentUserId.value);
+  // try common populated shapes
   return String(dev._id || dev.id || dev) === String(currentUserId.value);
 };
 
-// 📌 MODAL EDIT
+const unassignTask = async (t) => {
+  const key = t._id || t.taskId;
+  assigningIds.value = { ...assigningIds.value, [key]: true };
+  try {
+    await axios.patch(`/api/projects/${projectId}/tasks/${t.taskId}/unassign`);
+    await fetchTasks();
+  } catch (err) {
+    console.error('Erreur unassign task', err);
+    alert(err.response?.data?.error || 'Erreur lors de la désattribution');
+  } finally {
+    const copy = { ...assigningIds.value };
+    delete copy[key];
+    assigningIds.value = copy;
+  }
+};
+
+const validateTask = async (t) => {
+  try {
+    await axios.patch(`/api/projects/${projectId}/tasks/${t.taskId}/validate`);
+    await fetchTasks();
+  } catch (err) {
+    console.error('Erreur validate task', err);
+    alert(err.response?.data?.error || 'Erreur validation');
+  }
+};
+
+const reopenTask = async (t) => {
+  try {
+    await axios.patch(`/api/projects/${projectId}/tasks/${t.taskId}/reopen`);
+    await fetchTasks();
+  } catch (err) {
+    alert(err.response?.data?.error || 'Erreur réouverture');
+  }
+};
+
 const openEditModal = (task) => {
   selectedTask.value = task;
   showEditModal.value = true;
 };
-const onTaskUpdated = async () => {
+
+const onTaskUpdated = async (updated) => {
   showEditModal.value = false;
   await fetchTasks();
 };
 
-// 📌 MOUNT
-onMounted(async () => {
-  await fetchProject();
-  await fetchTasks();
-});
-</script>
+const devName = (t) => {
+  const d = t.developerId;
+  if (!d) return '';
+  if (typeof d === 'string') {
+    // fallback: trouver membre dans project
+    const m = (project.value?.membres || []).find(x => x.user._id === d);
+    return m ? `${m.user.prenom || ''} ${m.user.nom || ''}`.trim() : d;
+  }
+  return `${d.prenom || ''} ${d.nom || ''}`.trim() || d.email || '';
+};
 
+const isCurrentUserTester = (task) => {
+  if (!task || !task.testerId || !currentUserId.value) return false;
+  const tester = task.testerId;
+  if (typeof tester === 'string') return String(tester) === String(currentUserId.value);
+  return String(tester._id || tester.id || tester) === String(currentUserId.value);
+};
+
+const testerName = (t) => {
+  const x = t.testerId;
+  if (!x) return '';
+  if (typeof x === 'string') {
+    const m = (project.value?.membres || []).find(mm => mm.user._id === x);
+    return m ? `${m.user.prenom || ''} ${m.user.nom || ''}`.trim() : x;
+  }
+  return `${x.prenom || ''} ${x.nom || ''}`.trim() || x.email || '';
+};
+
+const markTested = async (t) => {
+  try {
+    await axios.patch(`/api/projects/${projectId}/tasks/${t.taskId}/tested`);
+    await fetchTasks();
+  } catch (err) {
+    console.error('Erreur tested task', err);
+    alert(err.response?.data?.error || 'Erreur marquage testé');
+  }
+};
+</script>
 
 <style scoped>
 .tasks-page { max-width:900px; margin:20px auto; padding:12px }
@@ -336,18 +414,31 @@ onMounted(async () => {
 .btn-link.small { display:inline-block; padding:6px 10px; background:#eef6ff; color:#1a202c; border-radius:6px; text-decoration:none; border:1px solid #dbeafe }
 .new-task-form { margin:12px 0; padding:12px; border:1px solid #eee; border-radius:6px }
 .tasks-table { width:100%; border-collapse:collapse; margin-top:12px }
-.tasks-table th, .tasks-table td { border:1px solid #eee; padding:8px; text-align:left }
+.tasks-table th, .tasks-table td { border:3px solid #ffffff; padding:8px; text-align:left }
 .small-btn { background:#eee; border-radius:6px; padding:6px 8px; cursor:pointer; border:none; margin-right:4px }
 .small-btn:hover { background:#ddd }
+.small-btn.primary { background:#2b6cb0; color:#fff }
+.small-btn.primary:hover { background:#1f5a91 }
 .modify-btn { background:#2b6cb0; color:#fff }
 .modify-btn:hover { background:#1f5a91 }
+.delete-btn { background:#e53e3e; color:#fff }
+.delete-btn:hover { background:#c53030 }
 .error { color:#b00020; margin-top:8px }
 .assign-btn { background:#2b6cb0; color:#fff }
+.assign-btn:hover { background:#1f5a91 }
 .assign-btn:disabled { opacity:0.6; cursor:not-allowed }
 .unassign-btn { background:#f39c12; color:#fff }
+.unassign-btn:hover { background:#d97706 }
 .unassign-btn:disabled { opacity:0.6; cursor:not-allowed }
 .assigned { margin-left:8px; color:#2b6cb0; font-weight:600 }
-.btn { background:#2b6cb0; color:#fff; padding:8px 12px; border-radius:6px; border:none; cursor:pointer }
-.btn.primary { background:#225ea8 }
-.small-btn.delete-btn { background:#f44336; color:#fff }
+.status-badge { padding:4px 8px; border-radius:12px; font-size:0.875rem; font-weight:500; display:inline-block; margin-right:8px }
+.validated { background:#c6f6d5; color:#2f855a }
+.in-progress { background:#fff5b0; color:#975a16 }
+.open { background:#fefcbf; color:#7f9b2a }
+.reopen-btn { background:#f59e0b; color:#fff }
+.reopen-btn:hover { background:#d97706 }
+.test-btn { background:#0ea5e9; color:#fff }
+.test-btn:hover { background:#0284c7 }
+.tested { background:#bfdbfe; color:#1e40af }
+.status-stack { display:flex; flex-direction:column; gap:4px }
 </style>
