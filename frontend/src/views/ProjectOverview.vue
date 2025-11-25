@@ -155,6 +155,37 @@
           <router-link class="btn-link" :to="`/projects/${route.params.id}/tasks`">Voir toutes les Tâches</router-link>
         </div>
       </section>
+      <section v-if="activeTab === 'Documentation'" class="docs-section">
+        <h2>Documentation</h2>
+        <p>Consultez la documentation relative au projet.</p>
+        <router-link class="btn" :to="`/projects/${route.params.id}/docs`">Accéder à la Documentation</router-link>
+      </section>
+
+      <section v-if="activeTab === 'Releases'" class="preview releases-preview">
+        <div class="releases-section">
+          <h2>Aperçu des Releases</h2>
+          <div v-if="releases.length" class="releases-list">
+            <div v-for="rel in releases" :key="rel._id || rel.releaseId" class="release-item">
+              <div class="release-header">
+                <strong>{{ rel.version }} - {{ rel.name }}</strong>
+                <span :class="['status-badge', 'status-' + (rel.status || 'Planned').toLowerCase().replace(/ /g, '-')]">
+                  {{ rel.status || 'Planned' }}
+                </span>
+              </div>
+              <div v-if="rel.description" class="release-description">{{ rel.description }}</div>
+              <div class="release-meta">
+                <span v-if="rel.date"> {{ formatDate(rel.date) }}</span>
+                <span v-if="rel.sprints && rel.sprints.length"> {{ rel.sprints.length }} Sprint(s)</span>
+                <span v-if="rel.tasks && rel.tasks.length"> {{ rel.tasks.length }} Tâche(s)</span>
+              </div>
+            </div>
+          </div>
+          <div v-else class="empty">Aucune release pour l'instant.</div>
+           <div class="preview-actions">
+            <router-link class="btn-link" :to="`/projects/${route.params.id}/releases`">Voir toutes les Releases</router-link>
+          </div>
+        </div>
+      </section>
     </div>
     <div v-else class="empty">Aucun projet à afficher.</div>
   </div>
@@ -164,6 +195,8 @@
 import { ref, computed, onMounted } from 'vue';
 import axios from 'axios';
 import { useRoute } from 'vue-router';
+import ReleaseForm from '../components/ReleaseForm.vue';
+import ReleasesList from '../components/ReleasesList.vue';
 // Navbar rendered globally from App.vue
 
 const route = useRoute();
@@ -171,12 +204,15 @@ const project = ref(null);
 const loading = ref(true);
 const error = ref('');
 
-const tabs = ['US', 'Sprints', 'Tâches', 'Collaborateurs', 'Résumé'];
+const tabs = ['US', 'Tâches', 'Sprints', 'Releases','Documentation','Collaborateurs','Résumé'];
 const activeTab = ref('US');
 
 const issues = ref([]);
 const sprints = ref([]);
 const tasks = ref([]);
+const releases = ref([]);
+const showReleaseModal = ref(false);
+const editingRelease = ref(null);
 
 const getIssueId = (iss) => iss.issueId ?? iss.id ?? iss._id ?? '-';
 
@@ -216,6 +252,37 @@ const fetchTasks = async () => {
   }
 };
 
+const fetchReleases = async () => {
+  try {
+    if (!route.params.id) return;
+    const token = localStorage.getItem('token');
+    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+    const res = await axios.get(`/api/projects/${route.params.id}/releases`);
+    releases.value = res.data;
+  } catch (err) {
+    console.warn('Unable to fetch releases preview', err);
+  }
+};
+
+const openReleaseModal = () => {
+  editingRelease.value = null;
+  showReleaseModal.value = true;
+};
+
+const closeReleaseModal = () => {
+  showReleaseModal.value = false;
+  editingRelease.value = null;
+};
+
+const onReleaseEdit = (rel) => {
+  editingRelease.value = rel;
+  showReleaseModal.value = true;
+};
+
+const onReleaseUpdated = () => {
+  closeReleaseModal();
+};
+
 const newMemberEmail = ref('');
 const newMemberRole = ref('Collaborateur');
 const addLoading = ref(false);
@@ -253,6 +320,7 @@ const load = async () => {
     await fetchIssues();
     await fetchSprints();
     await fetchTasks();
+    await fetchReleases();
   } catch (err) {
     error.value = err.response?.data?.error || 'Impossible de charger le projet.';
   } finally {
@@ -396,6 +464,15 @@ const formattedDate = computed(() => {
   if (!project.value) return '';
   return new Date(project.value.dateCreation || project.value.createdAt).toLocaleString();
 });
+
+const formatDate = (d) => {
+  try {
+    if (!d) return '-';
+    return new Date(d).toLocaleDateString('fr-FR');
+  } catch {
+    return d || '-';
+  }
+};
 </script>
 
 <style scoped>
@@ -429,6 +506,21 @@ const formattedDate = computed(() => {
 .preview .preview-item { padding:8px 10px; border:1px solid #f0f0f0; margin-bottom:8px; border-radius:6px; background:#fff }
 .meta-row { color:#666; font-size:0.9em }
 .preview-actions { margin-top:8px }
+.releases-section { margin-top:12px }
+.releases-list { display:flex; flex-direction:column; gap:12px }
+.release-item { padding:12px; border:1px solid #e0e0e0; border-radius:6px; background:#fafafa }
+.release-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px }
+.release-description { color:#555; font-size:0.95em; margin-bottom:6px }
+.release-meta { color:#888; font-size:0.9em; display:flex; gap:12px; flex-wrap:wrap }
+.status-badge { display:inline-block; padding:4px 10px; border-radius:4px; font-size:0.85em; font-weight:600 }
+.status-planned { background:#e8f5e9; color:#388e3c }
+.status-in-progress { background:#fff3e0; color:#f57c00 }
+.status-released { background:#e3f2fd; color:#1976d2 }
+.docs-section { padding:16px; border:1px solid #e8f5e9; border-radius:6px; background:#f5fdf9 }
+.docs-section h2 { color:#2b6cb0; margin-bottom:8px }
+.docs-section p { color:#555; margin-bottom:12px }
+.status-cancelled { background:#ffebee; color:#d32f2f }
+.empty { color:#888; margin-top:12px; font-style:italic }
 </style>
 
 

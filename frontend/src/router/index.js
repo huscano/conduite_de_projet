@@ -9,6 +9,9 @@ import ProjectOverview from '../views/ProjectOverview.vue';
 import Issues from '../views/Issues.vue';
 import Sprints from '../views/Sprints.vue';
 import Tasks from '../views/Tasks.vue';
+import Releases from '../views/Releases.vue';
+import DocumentationPage from '../views/DocumentationPage.vue';
+import ProjectDocumentation from '../views/ProjectDocumentation.vue';
 
 const routes = [
   { path: '/register', name: 'Register', component: Register },
@@ -24,12 +27,14 @@ const routes = [
 
   { path: '/projects', name: 'MyProjects', component: MyProjects, meta: { requiresAuth: true } },
   { path: '/projects/new', name: 'NewProject', component: NewProject, meta: { requiresAuth: true } },
-  { path: '/projects/:id', name: 'ProjectOverview', component: ProjectOverview, props: true, meta: { requiresAuth: true } }
-  ,
+  { path: '/projects/:id', name: 'ProjectOverview', component: ProjectOverview, props: true, meta: { requiresAuth: true } },
   { path: '/issues', name: 'Issues', component: Issues },
-  { path: '/projects/:id/issues', name: 'ProjectIssues', component: Issues, props: true }
-  ,{ path: '/projects/:id/sprints', name: 'ProjectSprints', component: Sprints, props: true, meta: { requiresAuth: true } }
-  ,{ path: '/projects/:id/tasks', name: 'ProjectTasks', component: Tasks, props: true, meta: { requiresAuth: true } }
+  { path: '/projects/:id/issues', name: 'ProjectIssues', component: Issues, props: true },
+  { path: '/projects/:id/sprints', name: 'ProjectSprints', component: Sprints, props: true, meta: { requiresAuth: true } },
+  { path: '/projects/:id/tasks', name: 'ProjectTasks', component: Tasks, props: true, meta: { requiresAuth: true } },
+  { path: '/projects/:id/releases', name: 'ProjectReleases', component: Releases, props: true, meta: { requiresAuth: true } },
+  { path: '/docs', name: 'Documentation', component: DocumentationPage, meta: { requiresAuth: true } },
+  { path: '/projects/:id/docs', name: 'ProjectDocs', component: ProjectDocumentation, props: true, meta: { requiresAuth: true } }
 ];
 
 const router = createRouter({

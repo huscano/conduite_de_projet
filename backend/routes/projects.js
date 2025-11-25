@@ -1,9 +1,13 @@
 import express from "express";
+import fs from "fs";
+import path from "path";
 import Project from "../models/Project.js";
 import User from "../models/User.js";
 import UserStory from "../models/UserStory.js";
 import Sprint from "../models/Sprint.js";
 import Task from "../models/Task.js";
+import Release from "../models/Release.js";
+import Documentation from "../models/Documentation.js";
 import authMiddleware from "../middleware/authMiddleware.js";
 import auth from "../middleware/auth.js";
 
@@ -827,6 +831,452 @@ router.patch('/:id/tasks/:taskId/set-tester', auth, async (req, res) => {
     res.status(200).json({ message: 'Testeur défini avec succès', task });
   } catch (error) {
     console.error('Erreur set-tester:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// Create a Release (Manager or Admin only)
+router.post('/:id/releases', auth, async (req, res) => {
+  try {
+    const { name, description = '', date, sprints = [], tasks = [] } = req.body;
+    if (!name) return res.status(400).json({ error: 'Le nom de la release est requis' });
+
+    const project = await Project.findById(req.params.id);
+    if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
+
+    // Check if requester is Manager or Admin
+    const requesterMember = (project.membres || []).find(m => m.user.toString() === req.user.id.toString());
+    const isAdmin = project.adminId.toString() === req.user.id.toString();
+    const isManager = requesterMember && requesterMember.job === 'Manager';
+    
+    if (!isAdmin && !isManager) {
+      return res.status(403).json({ error: 'Accès refusé: Manager ou Admin requis' });
+    }
+
+    // Generate auto-incrementing releaseId per project
+    const last = await Release.find({ projectId: project._id }).sort({ releaseId: -1 }).limit(1);
+    const nextReleaseId = (last.length && last[0].releaseId) ? last[0].releaseId + 1 : 1;
+
+    // Generate semantic version (v1.0.0, v1.0.1, v1.1.0, etc.)
+    // Simple approach: v1.0.{releaseId-1}
+    const version = `v1.0.${nextReleaseId - 1}`;
+
+    const newRelease = new Release({
+      releaseId: nextReleaseId,
+      projectId: project._id,
+      name: name.trim(),
+      description,
+      date: date ? new Date(date) : null,
+      sprints: Array.isArray(sprints) ? sprints : [],
+      tasks: Array.isArray(tasks) ? tasks : [],
+      version,
+      status: 'Planned',
+      createdBy: req.user.id
+    });
+
+    await newRelease.save();
+    const populated = await Release.findById(newRelease._id).populate('createdBy', 'email firstName lastName');
+    res.status(201).json(populated);
+  } catch (error) {
+    console.error('Erreur create release:', error);
+    if (error.code === 11000) return res.status(409).json({ error: 'Conflit d\'ID release, réessayez' });
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// GET all Releases for a project (members only)
+router.get('/:id/releases', auth, async (req, res) => {
+  try {
+    const project = await Project.findById(req.params.id);
+    if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
+
+    const isMember = project.adminId.toString() === req.user.id.toString()
+      || (project.membres || []).some(m => m.user.toString() === req.user.id.toString());
+
+    if (!isMember) return res.status(403).json({ error: 'Accès refusé: membre du projet requis' });
+
+    const releases = await Release.find({ projectId: project._id })
+      .sort({ releaseId: 1 })
+      .populate('createdBy', 'email firstName lastName');
+    res.json(releases);
+  } catch (error) {
+    console.error('Erreur get releases:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// Update a Release (Manager or Admin only)
+router.patch('/:id/releases/:releaseId', auth, async (req, res) => {
+  try {
+    const { name, description, date, sprints, tasks, status } = req.body;
+
+    const project = await Project.findById(req.params.id);
+    if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
+
+    // Check permission
+    const requesterMember = (project.membres || []).find(m => m.user.toString() === req.user.id.toString());
+    const isAdmin = project.adminId.toString() === req.user.id.toString();
+    const isManager = requesterMember && requesterMember.job === 'Manager';
+    
+    if (!isAdmin && !isManager) {
+      return res.status(403).json({ error: 'Accès refusé: Manager ou Admin requis' });
+    }
+
+    const releaseIdParam = req.params.releaseId;
+    const releaseIdNum = parseInt(releaseIdParam, 10);
+    if (isNaN(releaseIdNum) || releaseIdNum <= 0) {
+      console.error('Invalid releaseId:', releaseIdParam, 'parsed to:', releaseIdNum);
+      return res.status(400).json({ error: 'releaseId invalide' });
+    }
+
+    const release = await Release.findOne({ projectId: project._id, releaseId: releaseIdNum });
+    if (!release) return res.status(404).json({ error: 'Release introuvable' });
+
+    if (name !== undefined) {
+      const trimmedName = name.trim();
+      if (!trimmedName) return res.status(400).json({ error: 'Le nom ne peut pas être vide' });
+      release.name = trimmedName;
+    }
+
+    if (description !== undefined) release.description = description;
+    if (date !== undefined) release.date = date ? new Date(date) : null;
+    if (sprints !== undefined) release.sprints = Array.isArray(sprints) ? sprints : [];
+    if (tasks !== undefined) release.tasks = Array.isArray(tasks) ? tasks : [];
+    
+    if (status !== undefined) {
+      const validStatuses = ['Planned', 'In Progress', 'Released', 'Cancelled'];
+      if (!validStatuses.includes(status)) {
+        return res.status(400).json({ error: 'Statut invalide. Valeurs: Planned | In Progress | Released | Cancelled' });
+      }
+      release.status = status;
+    }
+
+    await release.save();
+    const populated = await Release.findById(release._id).populate('createdBy', 'email firstName lastName');
+    res.json(populated);
+  } catch (error) {
+    console.error('Erreur update release:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// Delete a Release (Manager or Admin only)
+router.delete('/:id/releases/:releaseId', auth, async (req, res) => {
+  try {
+    const project = await Project.findById(req.params.id);
+    if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
+
+    // Check permission
+    const requesterMember = (project.membres || []).find(m => m.user.toString() === req.user.id.toString());
+    const isAdmin = project.adminId.toString() === req.user.id.toString();
+    const isManager = requesterMember && requesterMember.job === 'Manager';
+    
+    if (!isAdmin && !isManager) {
+      return res.status(403).json({ error: 'Accès refusé: Manager ou Admin requis' });
+    }
+
+    const releaseIdParam = req.params.releaseId;
+    const releaseIdNum = parseInt(releaseIdParam, 10);
+    if (isNaN(releaseIdNum) || releaseIdNum <= 0) {
+      console.error('Invalid releaseId:', releaseIdParam, 'parsed to:', releaseIdNum);
+      return res.status(400).json({ error: 'releaseId invalide' });
+    }
+
+    const deleted = await Release.findOneAndDelete({ projectId: project._id, releaseId: releaseIdNum });
+    if (!deleted) return res.status(404).json({ error: 'Release introuvable' });
+
+    res.json({ message: 'Release supprimée', deleted });
+  } catch (error) {
+    console.error('Erreur delete release:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// Validate a Release (Manager only) - generates markdown and accepts documentation uploads
+router.post('/:id/releases/:releaseId/validate', auth, async (req, res) => {
+  try {
+    const { userDocContent, adminDocContent, devDocContent } = req.body;
+
+    const project = await Project.findById(req.params.id);
+    if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
+
+    // Check permission - Manager only
+    const requesterMember = (project.membres || []).find(m => m.user.toString() === req.user.id.toString());
+    const isManager = requesterMember && requesterMember.job === 'Manager';
+    
+    if (!isManager) {
+      return res.status(403).json({ error: 'Accès refusé: Manager requis' });
+    }
+
+    const releaseIdNum = parseInt(req.params.releaseId, 10);
+    if (isNaN(releaseIdNum) || releaseIdNum <= 0) {
+      return res.status(400).json({ error: 'releaseId invalide' });
+    }
+
+    const release = await Release.findOne({ projectId: project._id, releaseId: releaseIdNum })
+      .populate('createdBy', 'email firstName lastName');
+    if (!release) return res.status(404).json({ error: 'Release introuvable' });
+
+    if (release.status === 'Released') {
+      return res.status(400).json({ error: 'Cette release a déjà été validée' });
+    }
+
+    // Fetch sprints and tasks associated with the release
+    const associatedSprints = await Sprint.find({ 
+      projectId: project._id, 
+      sprintId: { $in: release.sprints } 
+    });
+
+    const associatedTasks = await Task.find({ 
+      projectId: project._id, 
+      taskId: { $in: release.tasks } 
+    }).populate('createdBy', 'email firstName lastName');
+
+    // Get all project members for the "Participants et rôles" section
+    const participants = [
+      { name: project.adminId.firstName || project.adminId.email, role: 'Admin' }
+    ];
+    for (const member of (project.membres || [])) {
+      participants.push({
+        name: member.user.firstName || member.user.email,
+        role: member.role,
+        job: member.job
+      });
+    }
+
+    // Generate release markdown content
+    const releaseMarkdown = generateReleaseMarkdown({
+      projectName: project.nom,
+      releaseName: release.name,
+      releaseVersion: release.version,
+      releaseDescription: release.description,
+      releaseDate: release.date,
+      sprints: associatedSprints,
+      tasks: associatedTasks,
+      participants: participants,
+      createdAt: new Date().toLocaleDateString('fr-FR')
+    });
+
+    // Save release markdown file (optional, for audit trail)
+    const releaseFileName = `release_${release.version.replace(/\./g, '_')}.md`;
+    const releasesDir = './releases';
+    if (!fs.existsSync(releasesDir)) {
+      fs.mkdirSync(releasesDir, { recursive: true });
+    }
+    const releaseFilePath = path.join(releasesDir, releaseFileName);
+    fs.writeFileSync(releaseFilePath, releaseMarkdown);
+
+    // Update release status to 'Released'
+    release.status = 'Released';
+    await release.save();
+
+    // Store documentation in the database for each category
+    // Delete existing docs for this release first
+    await Documentation.deleteMany({ releaseId: release._id });
+
+    const docsToCreate = [];
+
+    if (userDocContent && userDocContent.trim()) {
+      docsToCreate.push({
+        projectId: project._id,
+        category: 'user',
+        title: `Release ${release.version} - User Documentation`,
+        content: userDocContent,
+        releaseVersion: release.version,
+        releaseId: release._id
+      });
+    }
+
+    if (adminDocContent && adminDocContent.trim()) {
+      docsToCreate.push({
+        projectId: project._id,
+        category: 'admin',
+        title: `Release ${release.version} - Admin Documentation`,
+        content: adminDocContent,
+        releaseVersion: release.version,
+        releaseId: release._id
+      });
+    }
+
+    if (devDocContent && devDocContent.trim()) {
+      docsToCreate.push({
+        projectId: project._id,
+        category: 'dev',
+        title: `Release ${release.version} - Dev Documentation`,
+        content: devDocContent,
+        releaseVersion: release.version,
+        releaseId: release._id
+      });
+    }
+
+    if (docsToCreate.length > 0) {
+      await Documentation.insertMany(docsToCreate);
+    }
+
+    res.json({
+      message: 'Release validée avec succès',
+      release,
+      markdownFile: releaseFileName,
+      markdownContent: releaseMarkdown,
+      docsStored: docsToCreate.length
+    });
+  } catch (error) {
+    console.error('Erreur validate release:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// GET documentation by project and category
+router.get('/:id/documentation', auth, async (req, res) => {
+  try {
+    const { category } = req.query; // 'user', 'admin', or 'dev'
+
+    const project = await Project.findById(req.params.id);
+    if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
+
+    const isMember = project.adminId.toString() === req.user.id.toString()
+      || (project.membres || []).some(m => m.user.toString() === req.user.id.toString());
+
+    if (!isMember) return res.status(403).json({ error: 'Accès refusé: membre du projet requis' });
+
+    let query = { projectId: project._id };
+    if (category) {
+      const validCategories = ['user', 'admin', 'dev'];
+      if (!validCategories.includes(category)) {
+        return res.status(400).json({ error: 'Catégorie invalide' });
+      }
+      query.category = category;
+    }
+
+    const docs = await Documentation.find(query).sort({ createdAt: -1 });
+    res.json(docs);
+  } catch (error) {
+    console.error('Erreur get documentation:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// Update a documentation entry (project admin or Manager only)
+router.put('/:id/documentation/:docId', auth, async (req, res) => {
+  try {
+    const { docId } = req.params;
+    const { title, content } = req.body;
+
+    const project = await Project.findById(req.params.id);
+    if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
+
+    // check permissions: project admin or member with job 'Manager'
+    const isAdmin = project.adminId && project.adminId.toString() === req.user.id.toString();
+    const member = (project.membres || []).find(m => m.user && m.user.toString() === req.user.id.toString());
+    const isManager = member && member.job === 'Manager';
+
+    if (!isAdmin && !isManager) return res.status(403).json({ error: 'Accès refusé: droits insuffisants' });
+
+    const doc = await Documentation.findOne({ _id: docId, projectId: project._id });
+    if (!doc) return res.status(404).json({ error: 'Documentation introuvable' });
+
+    if (title) doc.title = title;
+    if (content) doc.content = content;
+    doc.updatedAt = new Date();
+    await doc.save();
+
+    res.json(doc);
+  } catch (error) {
+    console.error('Erreur update documentation:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// Delete a documentation entry (project admin or Manager only)
+router.delete('/:id/documentation/:docId', auth, async (req, res) => {
+  try {
+    const { docId } = req.params;
+
+    const project = await Project.findById(req.params.id);
+    if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
+
+    const isAdmin = project.adminId && project.adminId.toString() === req.user.id.toString();
+    const member = (project.membres || []).find(m => m.user && m.user.toString() === req.user.id.toString());
+    const isManager = member && member.job === 'Manager';
+
+    if (!isAdmin && !isManager) return res.status(403).json({ error: 'Accès refusé: droits insuffisants' });
+
+    const deleted = await Documentation.findOneAndDelete({ _id: docId, projectId: project._id });
+    if (!deleted) return res.status(404).json({ error: 'Documentation introuvable' });
+
+    res.json({ message: 'Documentation supprimée' });
+  } catch (error) {
+    console.error('Erreur delete documentation:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// Helper function to generate release markdown
+function generateReleaseMarkdown(data) {
+  const {
+    projectName,
+    releaseName,
+    releaseVersion,
+    releaseDescription,
+    releaseDate,
+    sprints,
+    tasks,
+    participants,
+    createdAt
+  } = data;
+
+  let markdown = `# Release ${releaseVersion}: ${releaseName}\n\n`;
+  markdown += `**Projet:** ${projectName}\n\n`;
+  markdown += `**Version:** ${releaseVersion}\n\n`;
+  markdown += `**Date de création:** ${createdAt}\n\n`;
+  markdown += `**Date prévue:** ${releaseDate ? new Date(releaseDate).toLocaleDateString('fr-FR') : 'Non définie'}\n\n`;
+  markdown += `## Description\n\n${releaseDescription || 'Aucune description'}\n\n`;
+
+  markdown += `## Sprints inclus\n\n`;
+  if (sprints && sprints.length > 0) {
+    sprints.forEach(sprint => {
+      markdown += `- **Sprint ${sprint.sprintId}:** ${sprint.name}\n`;
+      markdown += `  - Description: ${sprint.description || 'N/A'}\n`;
+      markdown += `  - Statut: ${sprint.status}\n`;
+      markdown += `  - User Stories: ${sprint.userStories.join(', ') || 'Aucune'}\n\n`;
+    });
+  } else {
+    markdown += `Aucun sprint associé.\n\n`;
+  }
+
+  markdown += `## Tâches incluses\n\n`;
+  if (tasks && tasks.length > 0) {
+    tasks.forEach(task => {
+      markdown += `- **Tâche ${task.taskId}:** ${task.title}\n`;
+      markdown += `  - Description: ${task.description || 'N/A'}\n`;
+      markdown += `  - User Story: ${task.userStoryId}\n`;
+      markdown += `  - Créée par: ${task.createdBy.email}\n\n`;
+    });
+  } else {
+    markdown += `Aucune tâche associée.\n\n`;
+  }
+
+  markdown += `## Participants et rôles\n\n`;
+  if (participants && participants.length > 0) {
+    participants.forEach(p => {
+      markdown += `- **${p.name}** (${p.job ? p.job : 'N/A'}) - Rôle: ${p.role}\n`;
+    });
+  }
+
+  return markdown;
+}
+
+// Documentation categories endpoint
+router.get('/docs/categories', (req, res) => {
+  try {
+    const categories = [
+      { id: 'user', name: 'User', label: 'Utilisateur' },
+      { id: 'admin', name: 'Admin', label: 'Administrateur' },
+      { id: 'dev', name: 'Dev', label: 'Développeur' }
+    ];
+    res.json(categories);
+  } catch (error) {
+    console.error('Erreur get doc categories:', error);
     res.status(500).json({ error: 'Erreur serveur' });
   }
 });
