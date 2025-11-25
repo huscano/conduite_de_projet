@@ -1,0 +1,22 @@
+services:
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        - VITE_API_URL=http://localhost:3000
+    container_name: app-frontend
+    ports:
+      - "8080:80"
+    environment:
+      - VITE_API_URL=http://localhost:3000
+    depends_on:
+      - backend
+
+  backend:
+    build: ./backend
+    container_name: app-backend
+    ports:
+      - "3000:3000"
+    environment:
+      - MONGO_URI=mongodb+srv://loubell06_db_user:EWRRM2uWQstNkGN1@cluster0.ydmqhli.mongodb.net/CDP_project?retryWrites=true&w=majority&appName=Cluster0

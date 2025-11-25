@@ -70,46 +70,49 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue';
+import { ref, reactive, onMounted, computed } from 'vue';
 import axios from 'axios';
 import { useRoute } from 'vue-router';
 import CreateIssueModal from '../components/CreateIssueModal.vue';
 import EditIssueModal from '../components/EditIssueModal.vue';
 import DetailIssueModal from '../components/DetailIssueModal.vue';
 
+// Backend URL via VITE_API_URL ou relatif
+const API_URL = import.meta.env.VITE_API_URL || '';
+
+// Router
 const route = useRoute();
-// projectId can be passed as a prop via router props or taken from params
 const projectId = route.params.id || null;
 
+// Data
 const issues = ref([]);
 const loading = ref(false);
-const showForm = ref(false);
-const formError = ref('');
-const showModal = ref(false);
-const showEditModal = ref(false);
-const editingIssue = ref(null);
-const showDetailModal = ref(false);
-const detailIssue = ref(null);
 const error = ref('');
 const searchQuery = ref('');
 const sortKey = ref('issueId');
 const sortDir = ref('asc');
 
-const form = reactive({ title: '', description: '' });
+const showModal = ref(false);
+const showEditModal = ref(false);
+const editingIssue = ref(null);
+const showDetailModal = ref(false);
+const detailIssue = ref(null);
+
 const currentUser = ref(null);
 const isProductOwner = ref(false);
 
+// --- FETCH ISSUES ---
 const fetchIssues = async () => {
   loading.value = true;
   try {
     if (projectId) {
       const token = localStorage.getItem('token');
       if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-      const res = await axios.get(`/api/projects/${projectId}/issues`);
+
+      const res = await axios.get(`${API_URL}/api/projects/${projectId}/issues`);
       issues.value = res.data;
       error.value = '';
     } else {
-      // no backend endpoint: keep local empty list
       issues.value = [];
     }
   } catch (err) {
@@ -120,18 +123,21 @@ const fetchIssues = async () => {
   }
 };
 
-// fetch project to discover current user's role/job (to show delete button when allowed)
+// --- FETCH PROJECT AND USER ---
 const fetchProjectAndUser = async () => {
   if (!projectId) return;
   try {
     const token = localStorage.getItem('token');
     if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-    const res = await axios.get(`/api/projects/${projectId}`);
-    // project contains membres with job & user references
+
+    const res = await axios.get(`${API_URL}/api/projects/${projectId}`);
     const authUser = JSON.parse(localStorage.getItem('user') || 'null');
     currentUser.value = authUser;
+
     if (authUser) {
-      const me = (res.data.membres || []).find(m => m.user && (m.user._id === authUser._id || m.user._id === authUser.id || m.user === authUser._id || m.user === authUser.id));
+      const me = (res.data.membres || []).find(
+        m => m.user && (m.user._id === authUser._id || m.user._id === authUser.id)
+      );
       if (me && me.job === 'Product Owner') isProductOwner.value = true;
     }
   } catch (err) {
@@ -156,20 +162,6 @@ const closeEditModal = () => {
   showEditModal.value = false;
   editingIssue.value = null;
 };
-
-const onCreated = async (created) => {
-  // when modal emits created, refresh list
-  showModal.value = false;
-  await fetchIssues();
-};
-
-const onUpdated = async (updated) => {
-  // when modal emits updated, refresh list
-  showEditModal.value = false;
-  editingIssue.value = null;
-  await fetchIssues();
-};
-
 const openDetailModal = (issue) => {
   detailIssue.value = issue;
   showDetailModal.value = true;
@@ -179,43 +171,27 @@ const closeDetailModal = () => {
   detailIssue.value = null;
 };
 
-const viewDetails = (issue) => {
-  openDetailModal(issue);
+const onCreated = async () => {
+  showModal.value = false;
+  await fetchIssues();
+};
+const onUpdated = async () => {
+  showEditModal.value = false;
+  editingIssue.value = null;
+  await fetchIssues();
 };
 
-const setSort = (key) => {
-  if (sortKey.value === key) {
-    sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc';
-  } else {
-    sortKey.value = key;
-    sortDir.value = 'asc';
-  }
-};
-
-const toggleSortDir = () => { sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc'; };
-
-const getIssueId = (iss) => iss.issueId ?? iss.id ?? iss._id ?? '-';
-
-const getAuthorLabel = (iss) => {
-  const cb = iss.createdBy;
-  if (!cb) return '-';
-  if (typeof cb === 'string') return cb;
-  // if populated
-  return cb.email || cb.nom || cb.firstName || cb._id || '-';
-};
-
-import { computed } from 'vue';
-
+// --- SORTING & FILTERING ---
 const priorityOrder = { Low: 1, Medium: 2, High: 3 };
 const statusOrder = { Open: 1, 'In Progress': 2, Done: 3 };
 
 const filteredIssues = computed(() => {
-  let list = Array.isArray(issues.value) ? issues.value.slice() : [];
+  let list = Array.isArray(issues.value) ? [...issues.value] : [];
 
   const q = (searchQuery.value || '').trim().toLowerCase();
   if (q) {
     list = list.filter(i => {
-      const id = String(getIssueId(i));
+      const id = String(i.issueId ?? i.id ?? i._id);
       const title = (i.title || '').toLowerCase();
       const desc = (i.description || '').toLowerCase();
       const pr = (i.priority || '').toLowerCase();
@@ -244,11 +220,10 @@ const filteredIssues = computed(() => {
       return sortDir.value === 'asc' ? va - vb : vb - va;
     }
     if (key === 'createdAt') {
-      va = new Date(a.createdAt || a.createdAt).getTime() || 0;
-      vb = new Date(b.createdAt || b.createdAt).getTime() || 0;
+      va = new Date(a.createdAt).getTime() || 0;
+      vb = new Date(b.createdAt).getTime() || 0;
       return sortDir.value === 'asc' ? va - vb : vb - va;
     }
-    // fallback: string compare
     va = String(a[key] || '').toLowerCase();
     vb = String(b[key] || '').toLowerCase();
     if (va < vb) return sortDir.value === 'asc' ? -1 : 1;
@@ -259,46 +234,44 @@ const filteredIssues = computed(() => {
   return list;
 });
 
-const canDelete = (iss) => {
-  try {
-    if (isProductOwner.value) return true;
-    const authUser = currentUser.value;
-    if (!authUser) return false;
-    const createdBy = iss.createdBy;
-    if (!createdBy) return false;
-    // createdBy may be id string or object with _id
-    const cb = (typeof createdBy === 'string') ? createdBy : (createdBy._id || createdBy.id || createdBy);
-    const au = authUser._id || authUser.id || authUser;
-    return String(cb) === String(au);
-  } catch (e) { return false; }
+const setSort = (key) => {
+  if (sortKey.value === key) sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc';
+  else { sortKey.value = key; sortDir.value = 'asc'; }
+};
+const toggleSortDir = () => { sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc'; };
+
+// --- UTILITIES ---
+const getIssueId = (iss) => iss.issueId ?? iss.id ?? iss._id ?? '-';
+const getAuthorLabel = (iss) => {
+  const cb = iss.createdBy;
+  if (!cb) return '-';
+  return typeof cb === 'string' ? cb : cb.email || cb.nom || cb.firstName || cb._id || '-';
+};
+const formatDate = (d) => {
+  try { return new Date(d).toLocaleString(); } catch { return d; }
 };
 
-const canEdit = (iss) => {
-  // Only Product Owner can edit US
+// --- PERMISSIONS ---
+const canDelete = (iss) => {
+  // Only Product Owner can delete User Stories in the UI
   return isProductOwner.value;
 };
+const canEdit = (iss) => isProductOwner.value;
 
-const editIssue = (issue) => {
-  openEditModal(issue);
-};
-
+// --- ISSUE ACTIONS ---
+const editIssue = (issue) => openEditModal(issue);
 const deleteIssue = async (issue) => {
   if (!projectId) {
-    // local mode
     issues.value = issues.value.filter(i => (i.id || i._id) !== (issue.id || issue._id));
     return;
   }
-
   if (!confirm('Supprimer cette User Story ?')) return;
 
   try {
     const token = localStorage.getItem('token');
     if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-    // backend expects issueId (number). UserStory model uses issueId field.
     const issueIdParam = issue.issueId ?? issue.id ?? issue._id;
-    // If it's the auto-increment number, pass that; otherwise try by _id via delete user story route
-    // Our backend delete route expects /:id/issues/:issueId where issueId is number
-    await axios.delete(`/api/projects/${projectId}/issues/${issueIdParam}`);
+    await axios.delete(`${API_URL}/api/projects/${projectId}/issues/${issueIdParam}`);
     await fetchIssues();
   } catch (err) {
     console.error('Erreur delete issue', err);
@@ -307,23 +280,13 @@ const deleteIssue = async (issue) => {
   }
 };
 
-const cancel = () => {
-  showForm.value = false;
-  form.title = '';
-  form.description = '';
-  formError.value = '';
-};
-
-const formatDate = (d) => {
-  try { return new Date(d).toLocaleString(); } catch { return d; }
-};
-
+// --- MOUNT ---
 onMounted(async () => {
   await fetchProjectAndUser();
   await fetchIssues();
 });
-
 </script>
+
 
 <style scoped>
 .issues-page { max-width:900px; margin:24px auto; padding:12px }

@@ -29,10 +29,9 @@ import { reactive, ref } from 'vue';
 import axios from 'axios';
 import { useRouter } from 'vue-router';
 
-// Navbar rendered globally from App.vue
-
-
 const router = useRouter();
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+
 const form = reactive({ name: '', description: '' });
 const errors = ref([]);
 const loading = ref(false);
@@ -43,21 +42,24 @@ const validate = () => {
 	return errors.value.length === 0;
 };
 
+const getAuthHeaders = () => {
+	const token = localStorage.getItem('token');
+	return token ? { Authorization: `Bearer ${token}` } : {};
+};
+
 const onSubmit = async () => {
 	if (!validate()) return;
 	loading.value = true;
 	try {
-		// ensure token header is set
-		const token = localStorage.getItem('token');
-		if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-
-		const res = await axios.post('/api/projects', { name: form.name, description: form.description });
+		const res = await axios.post(`${API_URL}/api/projects`, 
+			{ name: form.name, description: form.description }, 
+			{ headers: getAuthHeaders() }
+		);
 		const project = res.data;
-		// redirect to project overview
 		router.push(`/projects/${project._id}`);
 	} catch (err) {
 		console.error('Create project error', err);
-		if (err.response && err.response.data && err.response.data.error) {
+		if (err.response?.data?.error) {
 			errors.value = [err.response.data.error];
 		} else {
 			errors.value = ['Erreur réseau ou serveur'];
@@ -67,6 +69,7 @@ const onSubmit = async () => {
 	}
 };
 </script>
+
 
 <style scoped>
 .new-project { max-width: 720px; margin: 40px auto; padding: 20px; border:1px solid #eee; border-radius:8px; background:#fff }
