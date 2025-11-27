@@ -27,7 +27,6 @@
         <tr>
           <th>Task ID</th>
           <th>Titre</th>
-          <th>Description</th>
           <th>US associée</th>
           <th>Créé par</th>
           <th>Date</th>
@@ -41,7 +40,6 @@
         <tr v-for="t in tasks" :key="t._id || t.taskId">
           <td>{{ t.taskId }}</td>
           <td>{{ t.title }}</td>
-          <td>{{ t.description }}</td>
           <td>{{ t.userStoryId }}</td>
           <td>{{ getCreatorEmail(t) }}</td>
           <td>{{ formatDate(t.createdAt) }}</td>
@@ -414,9 +412,11 @@ const markTested = async (t) => {
   max-width: 900px;
   margin: 24px auto;
   padding: 16px;
-  background: #ffffff;
+  background: #fff;
   border-radius: 12px;
   box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+  box-sizing: border-box; /* ✅ inclure padding dans la largeur */
+  overflow-x: auto;       /* ✅ autoriser le scroll horizontal si trop large */
 }
 
 /* ---------- HEADER ---------- */
@@ -426,9 +426,10 @@ const markTested = async (t) => {
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  margin-bottom: 16px;
   gap: 12px;
+  width: 100%; /* ✅ s’assure de ne pas dépasser */
 }
+
 
 .header-left {
   display: flex;
@@ -503,12 +504,13 @@ const markTested = async (t) => {
 /* ---------- TABLE ---------- */
 
 .tasks-table {
-  width: 100%;
+  width: 100%; /* occupe toute la largeur du parent */
   border-collapse: collapse;
   margin-top: 16px;
   border-radius: 10px;
   overflow: hidden;
   box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+  table-layout: fixed;  /* ✅ force les colonnes à tenir dans la largeur */
 }
 
 .tasks-table th,
@@ -516,7 +518,10 @@ const markTested = async (t) => {
   padding: 12px 10px;
   border-bottom: 1px solid #e2e8f0;
   text-align: left;
+  word-wrap: break-word; /* ✅ couper le texte long */
+  overflow-wrap: break-word;
 }
+
 
 .tasks-table th {
   background: #f1f5f9;
@@ -526,6 +531,11 @@ const markTested = async (t) => {
 
 .tasks-table tbody tr:hover {
   background: #f7fafc;
+}
+
+.tasks-table td {
+  max-width: 150px; /* ou 180px selon ton design */
+  white-space: normal; /* pour que le texte puisse aller à la ligne */
 }
 
 /* ---------- BADGES ---------- */
@@ -552,6 +562,7 @@ const markTested = async (t) => {
 .open {
   background:#fefcbf;
   color:#7f9b2a;
+
 }
 
 .tested {
