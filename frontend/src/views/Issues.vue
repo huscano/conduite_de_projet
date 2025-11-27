@@ -18,7 +18,7 @@
           </select>
           <button class="btn" @click="toggleSortDir">{{ sortDir === 'asc' ? '↑' : '↓' }}</button>
         </div>
-        <button class="btn" @click="openModal">Nouvelle US</button>
+        <button class="btn" v-if="isProductOwner || isAdmin" @click="openModal">Nouvelle US</button>
       </div>
     </div>
 

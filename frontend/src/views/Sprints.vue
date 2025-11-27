@@ -7,7 +7,7 @@
         <router-link v-if="projectId" :to="`/projects/${projectId}`" class="btn-link small">← Retour au projet</router-link>
       </div>
       <div class="header-actions">
-        <button class="btn" @click="openModal">Nouveau Sprint</button>
+        <button class="btn" v-if="isProductOwner || isAdmin" @click="openModal">Nouveau Sprint</button>
       </div>
     </div>
 
