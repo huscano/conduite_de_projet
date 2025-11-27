@@ -54,7 +54,7 @@ Lancer l’application en local :
 ```bash
 docker compose build
 docker compose up -d
-
+``` 
 
 ## 🔌 Accès au projet
 
