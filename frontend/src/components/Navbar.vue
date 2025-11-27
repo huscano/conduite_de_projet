@@ -20,7 +20,6 @@
       
 
       <button class="logout-btn" v-if="auth.isAuthenticated" @click="logoutUser">Déconnexion</button>
-      <router-link v-else class="login-link" to="/login">Se connecter</router-link>
     </div>
   </nav>
 </template>
