@@ -6,7 +6,7 @@
         <h1>Tâches</h1>
         <router-link v-if="projectId" class="btn-link small" :to="`/projects/${projectId}`">← Retour au projet</router-link>
       </div>
-  <button class="small-btn primary" @click="openModal">Nouvelle Tâche</button>
+  <button class="small-btn primary" v-if="isProductOwner || isAdmin" @click="openModal">Nouvelle Tâche</button>
     </div>
 
     <CreateTaskModal v-if="showModal" :projectId="projectId" @created="onCreated" @cancel="onCancel" />
@@ -103,8 +103,8 @@
           </td>
           <!-- actions -->
           <td>
-            <button class="small-btn modify-btn" @click="openEditModal(t)">Modifier</button>
-            <button class="small-btn delete-btn" @click="deleteTask(t)">Supprimer</button>
+            <button class="small-btn modify-btn" v-if="isProductOwner || isAdmin" @click="openEditModal(t)">Modifier</button>
+            <button class="small-btn delete-btn" v-if="isProductOwner || isAdmin" @click="deleteTask(t)">Supprimer</button>
             <button
               v-if="isCurrentUserAssigned(t) && (t.status !== 'validated' && t.status !== 'tested')"
               class="small-btn validate-btn"
@@ -223,7 +223,7 @@ const onCreated = async (created) => {
 const onCancel = () => { showModal.value = false; };
 
 const openModal = () => {
-  if (isProductOwner.value) {
+  if (!isProductOwner.value) {
     alert('Seul le Product Owner peut créer des tâches');
     return;
   }
