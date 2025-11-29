@@ -195,8 +195,6 @@
 import { ref, computed, onMounted } from 'vue';
 import axios from 'axios';
 import { useRoute } from 'vue-router';
-import ReleaseForm from '../components/ReleaseForm.vue';
-import ReleasesList from '../components/ReleasesList.vue';
 // Navbar rendered globally from App.vue
 
 const route = useRoute();
@@ -468,3 +466,58 @@ const formatDate = (d) => {
 </style>
 
 
+.project-overview {
+  max-width: 900px;
+  margin: 0px auto;
+  padding: 20px;
+  font-family: 'Inter', sans-serif;
+  color: #fff;
+}
+
+/* Card sections */
+section {
+  padding: 20px;
+  border-bottom-left-radius: 16px;
+  border-bottom-right-radius: 16px;
+  background: #f9f9f9;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+  transition: all 0.3s ease;
+  position: relative;
+  color: #1a202c;
+}
+
+/* Tabs bar */
+.tabs {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  position: relative;
+  z-index: 10;
+  border-radius: 12px 12px 0 0;
+  overflow: hidden;
+  border-bottom: none;
+  background: #f9f9f9;
+}
+
+.tab {
+  flex: 1;
+  padding: 10px 16px;
+  text-align: center;
+  cursor: pointer;
+  border: 1px solid lightgrey; /* same as parent */
+  border-right: none; /* remove internal borders */
+  background: lightgrey;
+  color: #1a202c;
+  font-weight: 500;
+  transition: all 0.3s ease;
+}
+
+.tab:last-child {
+  border-right: 1px solid #f9f9f9; /* add border back to last tab */
+}
+
+.tab.active {
+  background-color: #f9f9f9;
+  box-shadow: 0 4px 12px rgba(49,130,206,0.2);
+  border-color: #f9f9f9; /* match active color */
+}

@@ -1,4 +1,5 @@
 <template>
+  <Navbar />
   <div class="sprints-page">
     <div class="header">
       <div class="header-left">
@@ -6,7 +7,7 @@
         <router-link v-if="projectId" :to="`/projects/${projectId}`" class="btn-link small">← Retour au projet</router-link>
       </div>
       <div class="header-actions">
-        <button class="btn" @click="openModal">Nouveau Sprint</button>
+        <button class="btn" v-if="isProductOwner || isAdmin" @click="openModal">Nouveau Sprint</button>
       </div>
     </div>
 
@@ -62,6 +63,8 @@ import axios from 'axios';
 import { useRoute, useRouter } from 'vue-router';
 import DetailSprintModal from '../components/DetailSprintModal.vue';
 import EditSprintModal from '../components/EditSprintModal.vue';
+import Navbar from '../components/Navbar.vue';
+
 
 const route = useRoute();
 const router = useRouter();
@@ -176,26 +179,148 @@ onMounted(async () => {
 
 
 <style scoped>
-.sprints-page { max-width:1000px; margin:20px auto; padding:12px }
-.header { display:flex; justify-content:space-between; align-items:center }
-.header-left { display:flex; flex-direction:column; gap:6px }
-.header-actions { display:flex; gap:8px; align-items:center }
-.btn-link.small { display:inline-block; padding:6px 10px; background:#eef6ff; color:#1a202c; border-radius:6px; text-decoration:none; border:1px solid #dbeafe }
-.btn { background:#2b6cb0; color:#fff; padding:8px 12px; border-radius:6px; border:none; cursor:pointer }
-.btn:hover { background:#225ea8 }
-.loader { color:#2b6cb0; margin:8px 0 }
-.error { color:#b00020; margin-top:8px }
-.sprints-table { width:100%; border-collapse:collapse; margin-top:12px }
-.sprints-table th, .sprints-table td { border:1px solid #eee; padding:8px; text-align:left }
-.sprints-table th { background:#f7fafc; cursor:pointer }
-.small-btn { border-radius:6px; padding:6px 8px; cursor:pointer; border:none; font-size:0.85em }
-.small-btn.details-btn { background:#2b6cb0; color:#fff; margin-right:6px }
-.small-btn.edit-btn { background:#4caf50; color:#fff; margin-right:6px }
-.small-btn.delete-btn { background:#f44336; color:#fff }
-.empty { color:#666; margin-top:12px }
-.us-badge { display:inline-block; background:#f0f6ff; color:#1a202c; padding:4px 8px; margin-right:6px; border-radius:6px; font-size:0.9em }
-.status-badge { display:inline-block; padding:4px 10px; border-radius:4px; font-size:0.85em; font-weight:600 }
-.status-planned { background:#e8f5e9; color:#388e3c }
-.status-in-progress { background:#fff3e0; color:#f57c00 }
-.status-completed { background:#e3f2fd; color:#1976d2 }
+.sprints-page {
+  max-width: 900px;
+  margin: 24px auto;
+  padding: 16px;
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+}
+
+/* ---------- HEADER ---------- */
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.header-left h1 {
+  font-size: 1.8rem;
+  margin: 0;
+  color: #1a202c;
+  margin-bottom: 20px;
+}
+
+.header-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+/* ---------- LINKS & BUTTONS ---------- */
+
+.btn-link.small {
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: #eef6ff;
+  color: #1a202c;
+  border: 1px solid #dbeafe;
+  transition: background 0.2s;
+  text-decoration: none;
+}
+.btn-link.small:hover {
+  background: #dbeafe;
+}
+
+.btn {
+  padding: 6px 20px;
+  border-radius: 3px;
+  border: 1px solid #cbd5e1;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.1s;
+}
+.btn:hover {
+  background-color: #b5b5b5;
+}
+
+.small-btn {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  font-size: 0.8rem;
+  font-weight: 500;
+  margin: 0 3px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+/* ---------- TABLE ---------- */
+
+.sprints-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 16px;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+}
+
+.sprints-table th,
+.sprints-table td {
+  padding: 12px 10px;
+  text-align: left;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.sprints-table th {
+  background: #f1f5f9;
+  font-weight: 600;
+  color: #1a202c;
+  user-select: none;
+}
+
+.sprints-table tbody tr:hover {
+  background: #f7fafc;
+}
+
+/* ---------- BADGES ---------- */
+
+.us-badge {
+  display: inline-block;
+  background: #f0f6ff;
+  color: #1a202c;
+  padding: 4px 8px;
+  margin-right: 6px;
+  border-radius: 6px;
+  font-size: 0.9em;
+}
+
+.status-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.status-planned {
+  background:#e8f5e9;
+  color:#388e3c;
+}
+.status-in-progress {
+  background:#fff3e0;
+  color:#f57c00;
+}
+.status-completed {
+  background:#e3f2fd;
+  color:#1976d2;
+}
+
+/* ---------- STATE TEXT ---------- */
+
+.loader, .error, .empty {
+  margin-top: 16px;
+  font-weight: 500;
+}
+
+.loader { color: #3b82f6; }
+.error { color: #b00020; }
+.empty { color: #718096; font-style: italic; }
 </style>
+

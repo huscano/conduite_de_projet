@@ -48,6 +48,9 @@ import { reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import axios from 'axios';
 
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+
+
 const router = useRouter();
 
 const form = reactive({
@@ -89,7 +92,7 @@ const onSubmit = async () => {
       password: form.password
     };
 
-    const res = await axios.post(`${import.meta.env.VITE_API_URL}/api/auth/register`, payload);
+  const res = await axios.post(`${API_URL}/api/auth/register`, payload);
 
     // réussite
     // vous pouvez ajuster le comportement selon la réponse de votre back
@@ -110,12 +113,13 @@ const onSubmit = async () => {
   }
 };
 </script>
+
 <style scoped>
 /* Conteneur principal */
 .register-page {
   max-width: 400px;
-  margin: 1% auto;
-  padding: 40px 30px;
+  margin: 5% auto; /* moins d'espace vertical pour réduire la hauteur globale */
+  padding: 30px 25px; /* padding plus compact */
   border-radius: 16px;
   background: #ffffff;
   box-shadow: 0 10px 30px rgba(0,0,0,0.1);
@@ -125,32 +129,32 @@ const onSubmit = async () => {
 
 .register-page h1 {
   text-align: center;
-  margin-bottom: 30px;
+  margin-bottom: 20px; /* réduit l'espace sous le titre */
   color: #1a202c;
-  font-size: 2rem;
+  font-size: 1.8rem; /* légèrement plus petit */
 }
 
 /* Formulaire */
 .form-group {
-  margin-bottom: 20px;
+  margin-bottom: 15px; /* moins d'espacement entre les champs */
   position: relative;
 }
 
 label {
   display: block;
-  margin-bottom: 6px;
+  margin-bottom: 4px; /* réduit l'espace au-dessus des inputs */
   font-weight: 600;
   color: #4a5568;
-  font-size: 0.95rem;
+  font-size: 0.9rem; /* légèrement plus petit */
 }
 
 input {
   width: 90%;
   margin: 0 auto;
-  padding: 12px 14px;
+  padding: 10px 12px; /* padding réduit */
   border: 1px solid #cbd5e0;
   border-radius: 8px;
-  font-size: 1rem;
+  font-size: 0.95rem;
   transition: all 0.3s ease;
   display: block;
 }
@@ -165,7 +169,7 @@ input:focus {
 .btn {
   display: block;
   width: 100%;
-  padding: 12px 0;
+  padding: 10px 0; /* padding réduit */
   margin-top: 10px;
   background: linear-gradient(90deg, #3182ce, #63b3ed);
   color: #fff;
@@ -173,6 +177,7 @@ input:focus {
   border: none;
   border-radius: 10px;
   cursor: pointer;
+  font-size: 0.95rem;
   transition: all 0.3s ease;
 }
 
@@ -189,19 +194,19 @@ input:focus {
 
 /* Erreurs */
 .errors {
-  margin: 15px 0;
-  padding: 12px;
+  margin: 12px 0;
+  padding: 10px;
   background: #fed7d7;
   color: #c53030;
   border-radius: 8px;
-  font-size: 0.9rem;
+  font-size: 0.85rem;
 }
 
 /* Lien de connexion */
 .muted {
-  margin-top: 20px;
+  margin-top: 15px;
   text-align: center;
-  font-size: 0.9rem;
+  font-size: 0.85rem;
   color: #718096;
 }
 
@@ -219,7 +224,7 @@ input:focus {
 /* Animation apparence */
 .register-page {
   opacity: 0;
-  transform: translateY(-20px);
+  transform: translateY(-15px);
   animation: fadeIn 0.5s forwards;
 }
 
@@ -230,4 +235,3 @@ input:focus {
   }
 }
 </style>
-

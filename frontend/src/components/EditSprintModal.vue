@@ -131,17 +131,144 @@ const onCancel = () => emits('cancel');
 </script>
 
 <style scoped>
-.modal-backdrop { position:fixed; left:0; top:0; right:0; bottom:0; background:rgba(0,0,0,0.35); display:flex; align-items:center; justify-content:center; z-index:50 }
-.modal { background:#fff; padding:18px; border-radius:8px; width:520px; max-width:92%; box-shadow:0 6px 24px rgba(0,0,0,0.2) }
-.form-group { margin-bottom:10px }
-label { display:block; font-weight:600; margin-bottom:6px }
-input, textarea, select { width:100%; padding:8px; border:1px solid #ccc; border-radius:6px }
-.actions { display:flex; gap:8px; justify-content:flex-end; margin-top:8px }
-.btn { padding:8px 12px; border-radius:6px; border:none; cursor:pointer }
-.btn.primary { background:#2b6cb0; color:#fff }
-.error { color:#b00020; margin-top:8px }
-.us-list { max-height:200px; overflow:auto; border:1px solid #eee; padding:8px; border-radius:6px }
-.us-item { display:flex; align-items:center; gap:8px; padding:6px 0 }
-.us-label { color:#333 }
-.muted { color:#666 }
+
+/* ---------- BACKDROP ---------- */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+}
+
+/* ---------- MODAL ---------- */
+.modal {
+  background: #fff;
+  padding: 22px;
+  border-radius: 12px;
+  width: 520px;
+  max-width: 92%;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.18);
+  animation: fadeIn 0.2s ease-out;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(-8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+h3 {
+  margin-top: 0;
+  margin-bottom: 16px;
+  color: #1a202c;
+}
+
+/* ---------- FORM ---------- */
+.form-group {
+  margin-bottom: 14px;
+}
+
+label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 6px;
+  color: #2d3748;
+}
+
+input,
+textarea,
+select {
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  transition: border 0.2s;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  outline: none;
+  border-color: #3b82f6;
+}
+
+/* ---------- USER STORIES LIST ---------- */
+.us-list {
+  max-height: 200px;
+  overflow-y: auto;
+  border: 1px solid #e2e8f0;
+  padding: 8px;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.us-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 4px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.us-item:hover {
+  background: #eef2f7;
+}
+
+.us-item input[type="checkbox"] {
+  transform: scale(1.15);
+}
+
+.us-label {
+  color: #1a202c;
+  font-size: 0.92rem;
+}
+
+.muted {
+  color: #6b7280;
+  padding: 4px 0;
+  font-style: italic;
+}
+
+/* ---------- ACTIONS ---------- */
+.actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+.btn {
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+  font-size: 0.95rem;
+  transition: background 0.2s;
+}
+
+.btn.primary {
+  background: #2563eb;
+  color: #fff;
+}
+
+.btn.primary:hover {
+  background: #1e4ecf;
+}
+
+.btn:hover {
+  background: #e2e8f0;
+}
+
+.error {
+  color: #b00020;
+  margin-top: 10px;
+  font-weight: 600;
+}
+
 </style>
+

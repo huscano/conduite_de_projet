@@ -1,11 +1,12 @@
 <template>
+  <Navbar />
   <div class="tasks-page">
     <div class="header">
       <div class="header-left">
         <h1>Tâches</h1>
         <router-link v-if="projectId" class="btn-link small" :to="`/projects/${projectId}`">← Retour au projet</router-link>
       </div>
-  <button class="small-btn primary" @click="openModal">Nouvelle Tâche</button>
+  <button class="small-btn primary" v-if="isProductOwner || isAdmin" @click="openModal">Nouvelle Tâche</button>
     </div>
 
     <CreateTaskModal v-if="showModal" :projectId="projectId" @created="onCreated" @cancel="onCancel" />
@@ -26,7 +27,6 @@
         <tr>
           <th>Task ID</th>
           <th>Titre</th>
-          <th>Description</th>
           <th>US associée</th>
           <th>Créé par</th>
           <th>Date</th>
@@ -40,7 +40,6 @@
         <tr v-for="t in tasks" :key="t._id || t.taskId">
           <td>{{ t.taskId }}</td>
           <td>{{ t.title }}</td>
-          <td>{{ t.description }}</td>
           <td>{{ t.userStoryId }}</td>
           <td>{{ getCreatorEmail(t) }}</td>
           <td>{{ formatDate(t.createdAt) }}</td>
@@ -102,8 +101,8 @@
           </td>
           <!-- actions -->
           <td>
-            <button class="small-btn modify-btn" @click="openEditModal(t)">Modifier</button>
-            <button class="small-btn delete-btn" @click="deleteTask(t)">Supprimer</button>
+            <button class="small-btn modify-btn" v-if="isProductOwner || isAdmin" @click="openEditModal(t)">Modifier</button>
+            <button class="small-btn delete-btn" v-if="isProductOwner || isAdmin" @click="deleteTask(t)">Supprimer</button>
             <button
               v-if="isCurrentUserAssigned(t) && (t.status !== 'validated' && t.status !== 'tested')"
               class="small-btn validate-btn"
@@ -134,6 +133,8 @@ import axios from 'axios';
 import CreateTaskModal from '../components/CreateTaskModal.vue';
 import EditTaskModal from '../components/EditTaskModal.vue';
 import { useRoute } from 'vue-router';
+import Navbar from '../components/Navbar.vue';
+
 
 const route = useRoute();
 const projectId = route.params.id || null;
@@ -220,7 +221,7 @@ const onCreated = async (created) => {
 const onCancel = () => { showModal.value = false; };
 
 const openModal = () => {
-  if (isProductOwner.value) {
+  if (!isProductOwner.value) {
     alert('Seul le Product Owner peut créer des tâches');
     return;
   }
@@ -407,38 +408,199 @@ const markTested = async (t) => {
 </script>
 
 <style scoped>
-.tasks-page { max-width:900px; margin:20px auto; padding:12px }
-.header { display:flex; justify-content:space-between; align-items:center }
-.header-left { display:flex; flex-direction:column; gap:6px }
-.header-left h1 { margin:0 }
-.btn-link.small { display:inline-block; padding:6px 10px; background:#eef6ff; color:#1a202c; border-radius:6px; text-decoration:none; border:1px solid #dbeafe }
-.new-task-form { margin:12px 0; padding:12px; border:1px solid #eee; border-radius:6px }
-.tasks-table { width:100%; border-collapse:collapse; margin-top:12px }
-.tasks-table th, .tasks-table td { border:3px solid #ffffff; padding:8px; text-align:left }
-.small-btn { background:#eee; border-radius:6px; padding:6px 8px; cursor:pointer; border:none; margin-right:4px }
-.small-btn:hover { background:#ddd }
-.small-btn.primary { background:#2b6cb0; color:#fff }
-.small-btn.primary:hover { background:#1f5a91 }
+.tasks-page {
+  max-width: 900px;
+  margin: 24px auto;
+  padding: 16px;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+  box-sizing: border-box; /* ✅ inclure padding dans la largeur */
+  overflow-x: auto;       /* ✅ autoriser le scroll horizontal si trop large */
+}
+
+/* ---------- HEADER ---------- */
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  width: 100%; /* ✅ s’assure de ne pas dépasser */
+}
+
+
+.header-left {
+  display: flex;
+  flex-direction: column;
+}
+
+.header-left h1 {
+  margin: 0;
+  margin-bottom: 6px;
+  font-size: 1.8rem;
+  color: #1a202c;
+}
+
+.btn-link.small {
+  padding: 6px 12px;
+  background: #eef6ff;
+  color: #1a202c;
+  border-radius: 8px;
+  border: 1px solid #dbeafe;
+  text-decoration: none;
+  transition: background 0.2s;
+}
+.btn-link.small:hover {
+  background: #dbeafe;
+}
+
+/* ---------- BUTTONS ---------- */
+
+.small-btn {
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: none;
+  cursor: pointer;
+  background: #e2e8f0;
+  transition: background 0.2s;
+  margin-right: 4px;
+  font-size: 0.85rem;
+}
+.small-btn:hover {
+  background: #cbd5e1;
+}
+
+.small-btn.primary {
+  background: #2b6cb0;
+  color: #fff;
+}
+.small-btn.primary:hover {
+  background: #1f5a91;
+}
+
 .modify-btn { background:#2b6cb0; color:#fff }
 .modify-btn:hover { background:#1f5a91 }
+
 .delete-btn { background:#e53e3e; color:#fff }
 .delete-btn:hover { background:#c53030 }
-.error { color:#b00020; margin-top:8px }
-.assign-btn { background:#2b6cb0; color:#fff }
-.assign-btn:hover { background:#1f5a91 }
-.assign-btn:disabled { opacity:0.6; cursor:not-allowed }
-.unassign-btn { background:#f39c12; color:#fff }
+
+.assign-btn { background:#2563eb; color:#fff }
+.assign-btn:hover { background:#1d4ed8 }
+
+.unassign-btn { background:#f59e0b; color:#fff }
 .unassign-btn:hover { background:#d97706 }
-.unassign-btn:disabled { opacity:0.6; cursor:not-allowed }
-.assigned { margin-left:8px; color:#2b6cb0; font-weight:600 }
-.status-badge { padding:4px 8px; border-radius:12px; font-size:0.875rem; font-weight:500; display:inline-block; margin-right:8px }
-.validated { background:#c6f6d5; color:#2f855a }
-.in-progress { background:#fff5b0; color:#975a16 }
-.open { background:#fefcbf; color:#7f9b2a }
-.reopen-btn { background:#f59e0b; color:#fff }
-.reopen-btn:hover { background:#d97706 }
+
+.validate-btn { background:#16a34a; color:#fff }
+.validate-btn:hover { background:#15803d }
+
 .test-btn { background:#0ea5e9; color:#fff }
 .test-btn:hover { background:#0284c7 }
-.tested { background:#bfdbfe; color:#1e40af }
-.status-stack { display:flex; flex-direction:column; gap:4px }
+
+.reopen-btn { background:#f59e0b; color:#fff }
+.reopen-btn:hover { background:#d97706 }
+
+/* ---------- TABLE ---------- */
+
+.tasks-table {
+  width: 100%; /* occupe toute la largeur du parent */
+  border-collapse: collapse;
+  margin-top: 16px;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+  table-layout: fixed;  /* ✅ force les colonnes à tenir dans la largeur */
+}
+
+.tasks-table th,
+.tasks-table td {
+  padding: 12px 10px;
+  border-bottom: 1px solid #e2e8f0;
+  text-align: left;
+  word-wrap: break-word; /* ✅ couper le texte long */
+  overflow-wrap: break-word;
+}
+
+
+.tasks-table th {
+  background: #f1f5f9;
+  font-weight: 600;
+  color: #1a202c;
+}
+
+.tasks-table tbody tr:hover {
+  background: #f7fafc;
+}
+
+.tasks-table td {
+  max-width: 150px; /* ou 180px selon ton design */
+  white-space: normal; /* pour que le texte puisse aller à la ligne */
+}
+
+/* ---------- BADGES ---------- */
+
+.status-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  margin-bottom: 3px;
+}
+
+.validated {
+  background:#c6f6d5;
+  color:#2f855a;
+}
+
+.in-progress {
+  background:#fff5b0;
+  color:#975a16;
+}
+
+.open {
+  background:#fefcbf;
+  color:#7f9b2a;
+
+}
+
+.tested {
+  background:#bfdbfe;
+  color:#1e40af;
+}
+
+.status-stack {
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------- ATTRIBUTION ---------- */
+
+.assigned {
+  margin-left: 4px;
+  color: #1e40af;
+  font-weight: 600;
+}
+
+/* ---------- STATES ---------- */
+
+.loader {
+  margin-top: 16px;
+  color: #3b82f6;
+  font-weight: 500;
+}
+
+.error {
+  margin-top: 16px;
+  color: #b00020;
+  font-weight: 600;
+}
+
+.empty {
+  margin-top: 16px;
+  color: #718096;
+  font-style: italic;
+}
 </style>
+

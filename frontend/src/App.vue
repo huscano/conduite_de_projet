@@ -6,12 +6,13 @@
 </template>
 
 <script setup>
-import Navbar from './components/Navbar.vue';
 // Root App component
 </script>
 
 <style>
 /* basic full height */
-html, body, #app { height: 100%; margin: 0; background: linear-gradient(135deg, #edf2f7, #cbd5e0); }
-main { padding-top: 8px }
+html {   min-height: 100%; margin: 0; background: linear-gradient(135deg, #203f94, #3b82f6);
+ }
+  body, #app{ min-height: 100%; margin: 0; font-family: 'Inter', sans-serif; }
+ main { min-height: 100%; flex: 1; }
 </style>
