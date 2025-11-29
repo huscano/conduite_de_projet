@@ -321,8 +321,7 @@ onMounted(async () => {
 .empty { color:#666; margin-top:12px }
 
 .releases-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(350px, 1fr)); gap:16px; margin-top:20px }
-.release-card { border:1px solid #eee; border-radius:8px; padding:16px; box-shadow:0 2px 4px rgba(0,0,0,0.1) }
-.release-header { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px }
+.release-card { background: #fff; border:1px solid #eee; border-radius:8px; padding:16px; box-shadow:0 2px 4px rgba(0,0,0,0.1) }.release-header { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px }
 .release-header h3 { margin:0; color:#333 }
 .status-badge { display:inline-block; padding:4px 10px; border-radius:4px; font-size:0.85em; font-weight:600 }
 .status-planned { background:#e8f5e9; color:#388e3c }
