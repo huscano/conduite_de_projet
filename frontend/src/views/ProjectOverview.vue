@@ -1,4 +1,5 @@
 <template>
+  <Navbar />
   <div class="project-overview">
     <div v-if="loading">Chargement du projet...</div>
     <div v-else-if="error" class="error">{{ error }}</div>
@@ -49,73 +50,75 @@
       </section>
 
       <section v-if="activeTab === 'Collaborateurs'" class="members">
-        <h2>Participants</h2>
+  <h2>Participants</h2>
 
-        <!-- Formulaire ajout membre: visible admin + modérateur -->
-        <form
-          v-if="canManageMembers"
-          class="add-member-form"
-          @submit.prevent="addMember"
+  <!-- Formulaire ajout membre: visible admin + modérateur -->
+  <form
+    v-if="canManageMembers"
+    class="add-member-form"
+    @submit.prevent="addMember"
+  >
+    <input
+      v-model="newMemberEmail"
+      type="email"
+      placeholder="Email du collaborateur"
+      required
+      :disabled="addLoading"
+    />
+    <select
+      v-model="newMemberRole"
+      :disabled="addLoading || isModeratorOnly"
+    >
+      <option value="Collaborateur">Collaborateur</option>
+      <option value="Modérateur" :disabled="isModeratorOnly">Modérateur</option>
+    </select>
+    <button type="submit" :disabled="addLoading">
+      {{ addLoading ? 'Ajout...' : 'Ajouter' }}
+    </button>
+  </form>
+
+  <p v-if="memberError" class="member-error">{{ memberError }}</p>
+
+  <!-- Liste scrollable des membres -->
+  <div class="members-list">
+    <ul>
+      <li v-for="m in project.membres" :key="m.user._id" class="member-row">
+        <div class="info">
+          <strong>{{ m.user.nom || m.user.email }}</strong>
+          <span class="email">{{ m.user.email }}</span>
+          <span class="role">Rôle: {{ m.role }}</span>
+          <span class="job" v-if="m.job">Métier: {{ m.job }}</span>
+
+          <div v-if="isAdmin && m.user._id !== project.adminId._id" class="inline-edit">
+            <select :value="m.role" @change="updateRole(m.user._id, $event.target.value)" class="selecter">
+              <option value="Collaborateur">Collaborateur</option>
+              <option value="Modérateur">Modérateur</option>
+            </select>
+          </div>
+
+          <div v-if="m.user._id === currentUserId" class="inline-edit">
+            <select :value="m.job || ''" @change="setJob($event.target.value)" class="selecter">
+              <option value="" disabled>Choisir métier</option>
+              <option value="Product Owner">Product Owner</option>
+              <option value="Developper">Developper</option>
+              <option value="Manager">Manager</option>
+            </select>
+          </div>
+        </div>
+
+        <button
+          v-if="canManageMembers && m.user._id !== project.adminId._id"
+          class="remove-btn"
+          @click="removeMember(m.user._id)"
+          :disabled="removeLoadingId === m.user._id"
         >
-          <input
-            v-model="newMemberEmail"
-            type="email"
-            placeholder="Email du collaborateur"
-            required
-            :disabled="addLoading"
-          />
-            <!-- Le modérateur ne peut choisir que Collaborateur -->
-          <select
-            v-model="newMemberRole"
-            :disabled="addLoading || isModeratorOnly"
-          >
-            <option value="Collaborateur">Collaborateur</option>
-            <option value="Modérateur" :disabled="isModeratorOnly">Modérateur</option>
-          </select>
-          <button type="submit" :disabled="addLoading">
-            {{ addLoading ? 'Ajout...' : 'Ajouter' }}
-          </button>
-        </form>
-        <p v-if="memberError" class="member-error">{{ memberError }}</p>
+          {{ removeLoadingId === m.user._id ? 'Suppression...' : 'Supprimer' }}
+        </button>
+      </li>
+    </ul>
+  </div>
+</section>
 
-        <ul>
-          <li
-            v-for="m in project.membres"
-            :key="m.user._id"
-            class="member-row"
-          >
-            <div class="info">
-              <strong>{{ m.user.nom || m.user.email }}</strong>
-              <span class="email">{{ m.user.email }}</span>
-              <span class="role">Rôle: {{ m.role }}</span>
-              <span class="job" v-if="m.job">Métier: {{ m.job }}</span>
-              <div v-if="isAdmin && m.user._id !== project.adminId._id" class="inline-edit">
-                <select :value="m.role" @change="updateRole(m.user._id, $event.target.value)">
-                  <option value="Collaborateur">Collaborateur</option>
-                  <option value="Modérateur">Modérateur</option>
-                </select>
-              </div>
-              <div v-if="m.user._id === currentUserId" class="inline-edit">
-                <select :value="m.job || ''" @change="setJob($event.target.value)">
-                  <option value="" disabled>Choisir métier</option>
-                  <option value="Product Owner">Product Owner</option>
-                  <option value="Developper">Developper</option>
-                  <option value="Manager">Manager</option>
-                </select>
-              </div>
-            </div>
-            <!-- Bouton suppression: admin ou modérateur, interdit sur admin -->
-            <button
-              v-if="canManageMembers && m.user._id !== project.adminId._id"
-              class="remove-btn"
-              @click="removeMember(m.user._id)"
-              :disabled="removeLoadingId === m.user._id"
-            >
-              {{ removeLoadingId === m.user._id ? 'Suppression...' : 'Supprimer' }}
-            </button>
-          </li>
-        </ul>
-      </section>
 
       <section v-if="activeTab === 'US'" class="preview us-preview">
         <h2>Aperçu des User Stories</h2>
@@ -155,7 +158,7 @@
           <router-link class="btn-link" :to="`/projects/${route.params.id}/tasks`">Voir toutes les Tâches</router-link>
         </div>
       </section>
-      <section v-if="activeTab === 'Documentation'" class="docs-section">
+            <section v-if="activeTab === 'Documentation'" class="docs-section">
         <h2>Documentation</h2>
         <p>Consultez la documentation relative au projet.</p>
         <router-link class="btn" :to="`/projects/${route.params.id}/docs`">Accéder à la Documentation</router-link>
@@ -186,6 +189,7 @@
           </div>
         </div>
       </section>
+
     </div>
     <div v-else class="empty">Aucun projet à afficher.</div>
   </div>
@@ -195,7 +199,8 @@
 import { ref, computed, onMounted } from 'vue';
 import axios from 'axios';
 import { useRoute } from 'vue-router';
-// Navbar rendered globally from App.vue
+import Navbar from '../components/Navbar.vue';
+
 
 const route = useRoute();
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -204,15 +209,13 @@ const project = ref(null);
 const loading = ref(true);
 const error = ref('');
 
-const tabs = ['US', 'Tâches', 'Sprints', 'Releases','Documentation','Collaborateurs','Résumé'];
-const activeTab = ref('US');
+const tabs = ['US', 'Tâches', 'Sprints', 'Releases','Documentation','Collaborateurs','Résumé'];const activeTab = ref('US');
 
 const issues = ref([]);
 const sprints = ref([]);
 const tasks = ref([]);
 const releases = ref([]);
-const showReleaseModal = ref(false);
-const editingRelease = ref(null);
+
 
 const getIssueId = (iss) => iss.issueId ?? iss.id ?? iss._id ?? '-';
 
@@ -250,16 +253,16 @@ const fetchTasks = async () => {
     console.warn('Unable to fetch tasks preview', err);
   }
 };
-
 const fetchReleases = async () => {
   try {
     if (!route.params.id) return;
-    const token = localStorage.getItem('token');
-    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-    const res = await axios.get(`/api/projects/${route.params.id}/releases`);
-    releases.value = res.data;
+    
+    const res = await axios.get(`${API_URL}/api/projects/${route.params.id}/releases`, { 
+      headers: getAuthHeaders() 
+    });
+    releases.value = Array.isArray(res.data) ? res.data : [];
   } catch (err) {
-    console.warn('Unable to fetch releases preview', err);
+    console.warn('Impossible de charger les releases', err);
   }
 };
 
@@ -281,6 +284,7 @@ const onReleaseEdit = (rel) => {
 const onReleaseUpdated = () => {
   closeReleaseModal();
 };
+
 
 const newMemberEmail = ref('');
 const newMemberRole = ref('Collaborateur');
@@ -414,58 +418,10 @@ const formatDate = (d) => {
     return d || '-';
   }
 };
+
 </script>
 
-
 <style scoped>
-.project-overview { max-width: 900px; margin: 24px auto; padding: 12px }
-.tabs { display:flex; gap:8px; margin:16px 0 }
-.tab { padding:6px 14px; border:1px solid #ccc; background:#f9f9f9; cursor:pointer; border-radius:4px }
-.tab.active { background:#2b6cb0; color:#fff; border-color:#2b6cb0 }
-.add-member-form { display:flex; gap:8px; margin:12px 0; flex-wrap:wrap }
-.add-member-form input, .add-member-form select { padding:6px 8px; border:1px solid #ccc; border-radius:4px }
-.add-member-form button { padding:6px 14px; background:#2b6cb0; color:#fff; border:none; border-radius:4px; cursor:pointer }
-.member-error { color:#b00020; margin-bottom:8px }
-.members ul { list-style:none; padding:0; margin:0 }
-.member-row { display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid #eee }
-.member-row .info { display:flex; flex-direction:column; gap:2px }
-.member-row .email { font-size:12px; color:#555 }
-.member-row .role, .member-row .job { font-size:12px; color:#333 }
-.remove-btn { background:#c53030; color:#fff; border:none; padding:4px 10px; border-radius:4px; cursor:pointer; font-size:12px }
-.remove-btn:disabled { opacity:0.6; cursor:not-allowed }
-.inline-edit select { margin-top:4px; padding:4px 6px; font-size:12px }
-.error { color:#b00020 }
-.desc { color:#444 }
-.btn { display:inline-block; margin-top:16px; padding:8px 14px; background:#2b6cb0; color:#fff; border-radius:4px; text-decoration:none }
-.project-actions { display:flex; gap:8px; align-items:center; margin:12px 0 }
-.btn-link { display:inline-block; margin-top:0; padding:8px 12px; background:#eef6ff; color:#1a202c; border-radius:6px; text-decoration:none; border:1px solid #dbeafe }
-.btn-link:hover { background:#e0f2ff }
-.summary-header { display:flex; justify-content:space-between; align-items:center }
-.edit-form { margin-top:12px; padding:12px; border:1px solid #eee; border-radius:6px; background:#fff }
-.edit-form .form-group { margin-bottom:8px }
-.btn.small { padding:6px 10px; font-size:0.9em; border-radius:6px }
-.summary-info p { margin:6px 0 }
-.preview .preview-item { padding:8px 10px; border:1px solid #f0f0f0; margin-bottom:8px; border-radius:6px; background:#fff }
-.meta-row { color:#666; font-size:0.9em }
-.preview-actions { margin-top:8px }
-.releases-section { margin-top:12px }
-.releases-list { display:flex; flex-direction:column; gap:12px }
-.release-item { padding:12px; border:1px solid #e0e0e0; border-radius:6px; background:#fafafa }
-.release-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px }
-.release-description { color:#555; font-size:0.95em; margin-bottom:6px }
-.release-meta { color:#888; font-size:0.9em; display:flex; gap:12px; flex-wrap:wrap }
-.status-badge { display:inline-block; padding:4px 10px; border-radius:4px; font-size:0.85em; font-weight:600 }
-.status-planned { background:#e8f5e9; color:#388e3c }
-.status-in-progress { background:#fff3e0; color:#f57c00 }
-.status-released { background:#e3f2fd; color:#1976d2 }
-.docs-section { padding:16px; border:1px solid #e8f5e9; border-radius:6px; background:#f5fdf9 }
-.docs-section h2 { color:#2b6cb0; margin-bottom:8px }
-.docs-section p { color:#555; margin-bottom:12px }
-.status-cancelled { background:#ffebee; color:#d32f2f }
-.empty { color:#888; margin-top:12px; font-style:italic }
-</style>
-
-
 .project-overview {
   max-width: 900px;
   margin: 0px auto;
@@ -521,3 +477,219 @@ section {
   box-shadow: 0 4px 12px rgba(49,130,206,0.2);
   border-color: #f9f9f9; /* match active color */
 }
+
+
+
+
+
+/* Summary / Edit form */
+.edit-form, .summary-info, .preview {
+  padding: 16px;
+  background: #f9f9f9;
+}
+
+.edit-form .form-group {
+  margin-bottom: 10px;
+  width: 95%;
+}
+
+.edit-form input, .edit-form textarea {
+  width: 100%;
+  padding: 10px 15px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e0;
+  font-size: 0.9rem;
+}
+
+.edit-form input:focus, .edit-form textarea:focus {
+  outline: none;
+  border-color: #3182ce;
+  box-shadow: 0 0 0 3px rgba(49,130,206,0.2);
+}
+
+/* Buttons */
+.btn, .btn.small, .add-member-form button, .remove-btn, .btn-link {
+  font-weight: 600;
+  border-radius: 12px;
+  transition: all 0.3s ease;
+  cursor: pointer;
+}
+
+.btn, .btn.small, .add-member-form button {
+  background: linear-gradient(90deg, #3182ce, #63b3ed);
+  color: #fff;
+  border: none;
+  padding: 10px 16px;
+}
+
+.btn:hover:not(:disabled), .btn.small:hover:not(:disabled), .add-member-form button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(49,130,206,0.3);
+}
+
+.remove-btn {
+  background: linear-gradient(90deg, #d64545, #e74c3c);
+  color: #fff;
+  border: none;
+  padding: 6px 12px;
+  font-size: 0.85rem;
+}
+
+.remove-btn:disabled { opacity:0.6; cursor:not-allowed; }
+
+.btn-link {
+  display: inline-block;
+  padding: 8px 14px;
+  background: #eef6ff;
+  color: #1a202c;
+  border-radius: 12px;
+  text-decoration: none;
+  border: 1px solid #dbeafe;
+}
+
+.btn-link:hover { background: #e0f2ff; }
+
+/* Members */
+.members {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Formulaire ajout membre */
+.add-member-form {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.add-member-form input, 
+.add-member-form select {
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e0;
+  font-size: 0.9rem;
+}
+
+.add-member-form button {
+  padding: 8px 16px;
+  font-size: 0.9rem;
+}
+
+/* Liste des membres scrollable */
+.members-list {
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #f9f9f9;
+}
+
+.members-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.members-list::-webkit-scrollbar-thumb {
+  background-color: #3182ce;
+  border-radius: 3px;
+}
+
+.members-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.member-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid #e2e8f0;
+  gap: 8px;
+}
+
+.member-row .info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.member-row .email, .member-row .role, .member-row .job {
+  font-size: 0.85rem;
+  color: #4a5568;
+}
+
+/* Errors */
+.error, .member-error {
+  color: #b00020;
+  margin: 8px 0;
+  font-size: 0.9rem;
+}
+
+/* Summary / Meta */
+.summary-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.summary-info p {
+  margin: 6px 0;
+  color: #2d3748;
+}
+
+.preview-item {
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  margin-bottom: 8px;
+  transition: all 0.3s ease;
+}
+
+.preview-item:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(0,0,0,0.05);
+}
+
+.meta-row {
+  font-size: 0.85rem;
+  color: #718096;
+}
+
+.preview-actions {
+  margin-top: 10px;
+}
+
+.selecter {
+  padding: 4px 6px;
+  border-radius: 3px;
+  border: 1px solid #cbd5e0;
+  font-size: 0.9rem;
+  transition: all 0.3s ease;
+}
+
+li{
+  list-style-type: none;
+  width: 95%;
+  margin-left: -20px;
+}
+.releases-section { margin-top:12px }
+.releases-list { display:flex; flex-direction:column; gap:12px }
+.release-item { padding:12px; border:1px solid #e0e0e0; border-radius:6px; background:#fafafa }
+.release-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px }
+.release-description { color:#555; font-size:0.95em; margin-bottom:6px }
+.release-meta { color:#888; font-size:0.9em; display:flex; gap:12px; flex-wrap:wrap }
+.status-badge { display:inline-block; padding:4px 10px; border-radius:4px; font-size:0.85em; font-weight:600 }
+.status-planned { background:#e8f5e9; color:#388e3c }
+.status-in-progress { background:#fff3e0; color:#f57c00 }
+.status-released { background:#e3f2fd; color:#1976d2 }
+.docs-section { padding:16px; border:1px solid #e8f5e9; border-radius:6px; background:#f5fdf9 }
+.docs-section h2 { color:#2b6cb0; margin-bottom:8px }
+.docs-section p { color:#555; margin-bottom:12px }
+.status-cancelled { background:#ffebee; color:#d32f2f }
+.empty { color:#888; margin-top:12px; font-style:italic }
+
+
+</style>
