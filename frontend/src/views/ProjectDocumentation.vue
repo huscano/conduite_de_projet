@@ -299,13 +299,13 @@ onMounted(async () => {
 .project-docs-page { max-width:900px; margin:20px auto; padding:12px }
 
 .header { display:flex; justify-content:space-between; align-items:center; margin-bottom:20px }
-.header-left { display:flex; flex-direction:column; gap:6px }
+.header-left { display:flex; flex-direction:column; gap:6px;color:#fff }
 .header-left h1 { margin:0 }
 .btn-link.small { display:inline-block; padding:6px 10px; background:#eef6ff; color:#1a202c; border-radius:6px; text-decoration:none; border:1px solid #dbeafe }
 
 .tabs { display:flex; gap:8px; margin:16px 0; border-bottom:2px solid #eee }
-.tab { background:none; border:none; padding:10px 16px; cursor:pointer; font-size:1em; color:#666 }
-.tab.active { color:#2b6cb0; border-bottom:3px solid #2b6cb0; margin-bottom:-2px }
+.tab { background:none; border:none; padding:10px 16px; cursor:pointer; font-size:1em; color:#ffffff }
+.tab.active { color:#f78503; border-bottom:3px solid #2b6cb0; margin-bottom:-2px }
 
 .docs-content { padding:16px 0 }
 .section { margin-bottom:24px }

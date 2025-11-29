@@ -309,7 +309,7 @@ onMounted(async () => {
 <style scoped>
 .releases-page { max-width:1200px; margin:20px auto; padding:12px }
 .header { display:flex; justify-content:space-between; align-items:center; margin-bottom:20px }
-.header-left { display:flex; flex-direction:column; gap:6px }
+.header-left { display:flex; flex-direction:column; gap:6px;color:#fff }
 .header-left h1 { margin:0 }
 .header-actions { display:flex; gap:8px }
 .btn-link.small { display:inline-block; padding:6px 10px; background:#eef6ff; color:#1a202c; border-radius:6px; text-decoration:none; border:1px solid #dbeafe }
