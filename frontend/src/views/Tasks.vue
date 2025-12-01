@@ -6,7 +6,20 @@
         <h1>Tâches</h1>
         <router-link v-if="projectId" class="btn-link small" :to="`/projects/${projectId}`">← Retour au projet</router-link>
       </div>
-  <button class="small-btn primary" v-if="isProductOwner || isAdmin" @click="openModal">Nouvelle Tâche</button>
+      <div class="header-actions">
+        <div class="sort-controls">
+          <label>Tri:</label>
+          <select v-model="sortKey" class="sort-selecter">
+            <option value="taskId">ID</option>
+            <option value="title">Titre</option>
+            <option value="userStoryId">US associée</option>
+            <option value="status">Statut</option>
+            <option value="createdAt">Date</option>
+          </select>
+          <button class="small-btn" @click="toggleSortDir">{{ sortDir === 'asc' ? '↑' : '↓' }}</button>
+        </div>
+        <button class="small-btn primary" v-if="isProductOwner || isAdmin" @click="openModal">Nouvelle Tâche</button>
+      </div>
     </div>
 
     <CreateTaskModal v-if="showModal" :projectId="projectId" @created="onCreated" @cancel="onCancel" />
@@ -22,22 +35,22 @@
     <div v-if="loading" class="loader">Chargement des tâches...</div>
     <div v-if="error" class="error">{{ error }}</div>
 
-  <table v-if="!loading && tasks.length" class="tasks-table">
+    <table v-if="!loading && tasks.length" class="tasks-table">
       <thead>
         <tr>
-          <th>Task ID</th>
-          <th>Titre</th>
-          <th>US associée</th>
+          <th @click="setSort('taskId')">Task ID</th>
+          <th @click="setSort('title')">Titre</th>
+          <th @click="setSort('userStoryId')">US associée</th>
           <th>Créé par</th>
-          <th>Date</th>
-          <th>Statut</th>
+          <th @click="setSort('createdAt')">Date</th>
+          <th @click="setSort('status')">Statut</th>
           <th>Attribution</th>
           <th>Testeur</th>
           <th>Actions</th>
         </tr>
       </thead>
       <tbody>
-        <tr v-for="t in tasks" :key="t._id || t.taskId">
+        <tr v-for="t in sortedTasks" :key="t._id || t.taskId">
           <td>{{ t.taskId }}</td>
           <td>{{ t.title }}</td>
           <td>{{ t.userStoryId }}</td>
@@ -128,7 +141,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, computed } from 'vue';
 import axios from 'axios';
 import CreateTaskModal from '../components/CreateTaskModal.vue';
 import EditTaskModal from '../components/EditTaskModal.vue';
@@ -157,6 +170,59 @@ const developers = ref([]);
 const selectedTester = ref({});
 const testerDropdownVisible = ref({}); // Gère la visibilité des menus déroulants
 
+// Sorting of tasks (similar to User Stories)
+const sortKey = ref('taskId');
+const sortDir = ref('asc');
+
+const statusOrder = {
+  'open': 1,
+  'in-progress': 2,
+  'validated': 3,
+  'tested': 4
+};
+
+const sortedTasks = computed(() => {
+  const list = Array.isArray(tasks.value) ? [...tasks.value] : [];
+  const key = sortKey.value;
+
+  list.sort((a, b) => {
+    let va, vb;
+    if (key === 'taskId') {
+      va = Number(a.taskId ?? a.id ?? 0);
+      vb = Number(b.taskId ?? b.id ?? 0);
+      return sortDir.value === 'asc' ? va - vb : vb - va;
+    }
+    if (key === 'createdAt') {
+      va = new Date(a.createdAt).getTime() || 0;
+      vb = new Date(b.createdAt).getTime() || 0;
+      return sortDir.value === 'asc' ? va - vb : vb - va;
+    }
+    if (key === 'status') {
+      va = statusOrder[(a.status || '').toLowerCase()] || 0;
+      vb = statusOrder[(b.status || '').toLowerCase()] || 0;
+      return sortDir.value === 'asc' ? va - vb : vb - va;
+    }
+    if (key === 'userStoryId') {
+      va = Number(a.userStoryId ?? 0);
+      vb = Number(b.userStoryId ?? 0);
+      return sortDir.value === 'asc' ? va - vb : vb - va;
+    }
+    va = String(a[key] || '').toLowerCase();
+    vb = String(b[key] || '').toLowerCase();
+    if (va < vb) return sortDir.value === 'asc' ? -1 : 1;
+    if (va > vb) return sortDir.value === 'asc' ? 1 : -1;
+    return 0;
+  });
+
+  return list;
+});
+
+const setSort = (key) => {
+  if (sortKey.value === key) sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc';
+  else { sortKey.value = key; sortDir.value = 'asc'; }
+};
+const toggleSortDir = () => { sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc'; };
+
 const fetchTasks = async () => {
   loading.value = true;
   try {
@@ -165,7 +231,6 @@ const fetchTasks = async () => {
     if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
     const res = await axios.get(`/api/projects/${projectId}/tasks`);
     tasks.value = res.data || [];
-    // already sorted server-side by userStoryId asc
     error.value = '';
   } catch (err) {
     console.error('Erreur fetch tasks', err);
@@ -249,7 +314,7 @@ const deleteTask = async (t) => {
 const formatDate = (d) => {
   try {
     const date = new Date(d);
-    return date.toLocaleDateString('fr-FR'); // date only, no time
+    return date.toLocaleDateString('fr-FR');
   } catch {
     return d;
   }
@@ -265,11 +330,11 @@ const toggleTesterDropdown = (taskId) => {
 const setTester = async (taskId, testerId) => {
   try {
     if (testerId === '') {
-      // Dé-assigner le testeur
+      // unassign the tester
       await axios.patch(`/api/projects/${projectId}/tasks/${taskId}/set-tester`, { testerId: null });
       alert('Testeur dé-assigné avec succès.');
     } else {
-      // Assigner un testeur
+      // Assign a tester
       await axios.patch(`/api/projects/${projectId}/tasks/${taskId}/set-tester`, { testerId });
       alert('Testeur défini avec succès.');
     }
@@ -278,7 +343,7 @@ const setTester = async (taskId, testerId) => {
     console.error('Erreur lors de la définition du testeur:', err);
     alert(err.response?.data?.error || 'Erreur lors de la définition du testeur.');
   } finally {
-    // Fermer le menu déroulant après l'action
+    // Close the dropdown menu after the action
     testerDropdownVisible.value = {
       ...testerDropdownVisible.value,
       [taskId]: false,
@@ -319,7 +384,6 @@ const isCurrentUserAssigned = (task) => {
   if (!task || !task.developerId || !currentUserId.value) return false;
   const dev = task.developerId;
   if (typeof dev === 'string') return String(dev) === String(currentUserId.value);
-  // try common populated shapes
   return String(dev._id || dev.id || dev) === String(currentUserId.value);
 };
 
@@ -371,8 +435,7 @@ const onTaskUpdated = async (updated) => {
 const devName = (t) => {
   const d = t.developerId;
   if (!d) return '';
-  if (typeof d === 'string') {
-    // fallback: trouver membre dans project
+      if (typeof d === 'string') {
     const m = (project.value?.membres || []).find(x => x.user._id === d);
     return m ? `${m.user.prenom || ''} ${m.user.nom || ''}`.trim() : d;
   }
@@ -415,8 +478,8 @@ const markTested = async (t) => {
   background: #fff;
   border-radius: 12px;
   box-shadow: 0 4px 12px rgba(0,0,0,0.05);
-  box-sizing: border-box; /* ✅ inclure padding dans la largeur */
-  overflow-x: auto;       /* ✅ autoriser le scroll horizontal si trop large */
+  box-sizing: border-box;
+  overflow-x: auto;       
 }
 
 /* ---------- HEADER ---------- */
@@ -427,7 +490,7 @@ const markTested = async (t) => {
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
-  width: 100%; /* ✅ s’assure de ne pas dépasser */
+  width: 100%;
 }
 
 
@@ -504,13 +567,13 @@ const markTested = async (t) => {
 /* ---------- TABLE ---------- */
 
 .tasks-table {
-  width: 100%; /* occupe toute la largeur du parent */
+  width: 100%;
   border-collapse: collapse;
   margin-top: 16px;
   border-radius: 10px;
   overflow: hidden;
   box-shadow: 0 2px 6px rgba(0,0,0,0.05);
-  table-layout: fixed;  /* ✅ force les colonnes à tenir dans la largeur */
+  table-layout: fixed;
 }
 
 .tasks-table th,
@@ -518,7 +581,7 @@ const markTested = async (t) => {
   padding: 12px 10px;
   border-bottom: 1px solid #e2e8f0;
   text-align: left;
-  word-wrap: break-word; /* ✅ couper le texte long */
+  word-wrap: break-word;
   overflow-wrap: break-word;
 }
 
@@ -534,8 +597,8 @@ const markTested = async (t) => {
 }
 
 .tasks-table td {
-  max-width: 150px; /* ou 180px selon ton design */
-  white-space: normal; /* pour que le texte puisse aller à la ligne */
+  max-width: 150px;
+  white-space: normal;
 }
 
 /* ---------- BADGES ---------- */

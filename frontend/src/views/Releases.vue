@@ -147,7 +147,7 @@ const fetchProject = async () => {
     const authUser = JSON.parse(localStorage.getItem('user') || 'null');
     if (authUser && res.data.membres) {
       const me = res.data.membres.find(m => m.user && m.user._id === authUser._id);
-      if (me && (me.job === 'Manager' || res.data.adminId._id === authUser._id)) {
+      if (me && ((me.job === 'Manager' && me.role === 'Modérateur') || res.data.adminId._id === authUser._id)) {
         canManageReleases.value = true;
       }
     }

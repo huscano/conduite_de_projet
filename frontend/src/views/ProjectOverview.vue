@@ -52,7 +52,7 @@
       <section v-if="activeTab === 'Collaborateurs'" class="members">
   <h2>Participants</h2>
 
-  <!-- Formulaire ajout membre: visible admin + modérateur -->
+  <!-- Add member form: visible admin + moderator -->
   <form
     v-if="canManageMembers"
     class="add-member-form"
@@ -79,7 +79,7 @@
 
   <p v-if="memberError" class="member-error">{{ memberError }}</p>
 
-  <!-- Liste scrollable des membres -->
+  <!-- List scrollable of members -->
   <div class="members-list">
     <ul>
       <li v-for="m in project.membres" :key="m.user._id" class="member-row">
@@ -455,8 +455,8 @@ section {
   padding: 10px 16px;
   text-align: center;
   cursor: pointer;
-  border: 1px solid lightgrey; /* same as parent */
-  border-right: none; /* remove internal borders */
+  border: 1px solid lightgrey; 
+  border-right: none; 
   background: lightgrey;
   color: #1a202c;
   font-weight: 500;
@@ -464,13 +464,13 @@ section {
 }
 
 .tab:last-child {
-  border-right: 1px solid #f9f9f9; /* add border back to last tab */
+  border-right: 1px solid #f9f9f9;
 }
 
 .tab.active {
   background-color: #f9f9f9;
   box-shadow: 0 4px 12px rgba(49,130,206,0.2);
-  border-color: #f9f9f9; /* match active color */
+  border-color: #f9f9f9; 
 }
 
 
@@ -551,7 +551,7 @@ section {
   gap: 12px;
 }
 
-/* Formulaire ajout membre */
+/* Add member form */
 .add-member-form {
   display: flex;
   gap: 8px;
@@ -572,7 +572,7 @@ section {
   font-size: 0.9rem;
 }
 
-/* Liste des membres scrollable */
+/* List of members scrollable */
 .members-list {
   max-height: 300px;
   overflow-y: auto;

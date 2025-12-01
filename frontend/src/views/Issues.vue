@@ -296,7 +296,7 @@ onMounted(async () => {
   max-width: 900px;
   margin: 24px auto;
   padding: 16px;
-  background: #ffffff; /* subtle background for readability */
+  background: #ffffff;
   border-radius: 12px;
   box-shadow: 0 4px 12px rgba(0,0,0,0.05);
 }

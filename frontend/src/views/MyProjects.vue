@@ -93,7 +93,7 @@ onMounted(load);
   box-shadow: 0 8px 20px rgba(49,130,206,0.3);
 }
 
-/* Liste des projets */
+/* List of projects */
 .projects-list {
   list-style: none;
   padding: 0;
@@ -143,7 +143,7 @@ onMounted(load);
   color: #718096;
 }
 
-/* Message vide */
+/* Empty message */
 .empty {
   color: #e0e2e6;
   margin-top: 20px;

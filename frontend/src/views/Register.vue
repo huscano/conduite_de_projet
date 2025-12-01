@@ -84,7 +84,7 @@ const onSubmit = async () => {
 
   loading.value = true;
   try {
-    // envoi au backend (route /api/auth/register)
+    // send to backend (route /api/auth/register)
     const payload = {
       nom: form.last_name,
       prenom: form.first_name,
@@ -94,10 +94,10 @@ const onSubmit = async () => {
 
   const res = await axios.post(`${API_URL}/api/auth/register`, payload);
 
-    // réussite
-    // vous pouvez ajuster le comportement selon la réponse de votre back
+    // success
+    // you can adjust behavior based on your backend response
     console.log('Registration success', res.data);
-    // rediriger vers la page de connexion
+    // redirect to login page
     router.push('/login');
   } catch (err) {
     console.error(err);
@@ -115,11 +115,10 @@ const onSubmit = async () => {
 </script>
 
 <style scoped>
-/* Conteneur principal */
 .register-page {
   max-width: 400px;
-  margin: 5% auto; /* moins d'espace vertical pour réduire la hauteur globale */
-  padding: 30px 25px; /* padding plus compact */
+  margin: 5% auto; 
+  padding: 30px 25px; 
   border-radius: 16px;
   background: #ffffff;
   box-shadow: 0 10px 30px rgba(0,0,0,0.1);
@@ -129,29 +128,29 @@ const onSubmit = async () => {
 
 .register-page h1 {
   text-align: center;
-  margin-bottom: 20px; /* réduit l'espace sous le titre */
+  margin-bottom: 20px; 
   color: #1a202c;
-  font-size: 1.8rem; /* légèrement plus petit */
+  font-size: 1.8rem; 
 }
 
-/* Formulaire */
+/* Form */
 .form-group {
-  margin-bottom: 15px; /* moins d'espacement entre les champs */
+  margin-bottom: 15px; 
   position: relative;
 }
 
 label {
   display: block;
-  margin-bottom: 4px; /* réduit l'espace au-dessus des inputs */
+  margin-bottom: 4px; 
   font-weight: 600;
   color: #4a5568;
-  font-size: 0.9rem; /* légèrement plus petit */
+  font-size: 0.9rem; 
 }
 
 input {
   width: 90%;
   margin: 0 auto;
-  padding: 10px 12px; /* padding réduit */
+  padding: 10px 12px;
   border: 1px solid #cbd5e0;
   border-radius: 8px;
   font-size: 0.95rem;
@@ -165,11 +164,11 @@ input:focus {
   box-shadow: 0 0 0 3px rgba(49,130,206,0.2);
 }
 
-/* Bouton */
+/* Button */
 .btn {
   display: block;
   width: 100%;
-  padding: 10px 0; /* padding réduit */
+  padding: 10px 0; 
   margin-top: 10px;
   background: linear-gradient(90deg, #3182ce, #63b3ed);
   color: #fff;
@@ -192,7 +191,7 @@ input:focus {
   background: #a0aec0;
 }
 
-/* Erreurs */
+/* Errors */
 .errors {
   margin: 12px 0;
   padding: 10px;
@@ -202,7 +201,7 @@ input:focus {
   font-size: 0.85rem;
 }
 
-/* Lien de connexion */
+/* connexion link */
 .muted {
   margin-top: 15px;
   text-align: center;
@@ -221,7 +220,7 @@ input:focus {
   text-decoration: underline;
 }
 
-/* Animation apparence */
+/* Appearance animation */
 .register-page {
   opacity: 0;
   transform: translateY(-15px);

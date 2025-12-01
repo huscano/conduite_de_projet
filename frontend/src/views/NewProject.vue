@@ -93,7 +93,7 @@ const onSubmit = async () => {
   color: #1a202c;
 }
 
-/* Formulaire */
+/* Form */
 .form-group {
   margin-bottom: 15px;
   position: relative;
@@ -124,7 +124,7 @@ input:focus, textarea:focus {
   box-shadow: 0 0 0 3px rgba(49,130,206,0.2);
 }
 
-/* Bouton */
+/* Button */
 .btn {
   display: block;
   width: 100%;
@@ -151,7 +151,7 @@ input:focus, textarea:focus {
   background: #a0aec0;
 }
 
-/* Erreurs */
+/* Errors */
 .errors {
   margin: 12px 0;
   padding: 10px;
@@ -162,7 +162,7 @@ input:focus, textarea:focus {
   text-align: center;
 }
 
-/* Animation apparence */
+/* Animation appearance */
 .new-project {
   opacity: 0;
   transform: translateY(-15px);
