@@ -682,7 +682,6 @@ router.patch('/:id/tasks/:taskId/assign', auth, async (req, res) => {
     const task = await Task.findOne({ projectId: project._id, taskId: taskIdNum });
     if (!task) return res.status(404).json({ error: 'Tâche introuvable' });
 
-    // Check if already assigned
     if (task.developerId) {
       return res.status(409).json({ error: 'Tâche déjà assignée' });
     }
@@ -705,7 +704,6 @@ router.patch('/:id/tasks/:taskId/unassign', auth, async (req, res) => {
     const project = await Project.findById(req.params.id);
     if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
 
-    // Ensure requester is a member with job 'Developper'
     const requesterMember = (project.membres || []).find(m => m.user.toString() === req.user.id.toString());
     if (!requesterMember || requesterMember.job !== 'Developper') {
       return res.status(403).json({ error: 'Accès refusé: Developper requis' });
@@ -717,7 +715,6 @@ router.patch('/:id/tasks/:taskId/unassign', auth, async (req, res) => {
     const task = await Task.findOne({ projectId: project._id, taskId: taskIdNum });
     if (!task) return res.status(404).json({ error: 'Tâche introuvable' });
 
-    // Check if task is assigned to the requester
     if (!task.developerId || task.developerId.toString() !== req.user.id.toString()) {
       return res.status(403).json({ error: 'Vous n\'êtes pas assigné à cette tâche' });
     }
@@ -766,7 +763,6 @@ router.patch('/:id/tasks/:taskId', auth, async (req, res) => {
     const project = await Project.findById(req.params.id);
     if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
 
-    // Ensure requester is Product Owner
     const requesterMember = (project.membres || []).find(m => m.user.toString() === req.user.id.toString());
     if (!requesterMember || requesterMember.job !== 'Product Owner') {
       return res.status(403).json({ error: 'Accès refusé: Product Owner requis' });
@@ -775,7 +771,6 @@ router.patch('/:id/tasks/:taskId', auth, async (req, res) => {
     const taskIdNum = Number(req.params.taskId);
     if (Number.isNaN(taskIdNum)) return res.status(400).json({ error: 'taskId invalide' });
 
-    // Find the Task
     const task = await Task.findOne({ projectId: project._id, taskId: taskIdNum });
     if (!task) return res.status(404).json({ error: 'Tâche introuvable' });
 
@@ -792,7 +787,6 @@ router.patch('/:id/tasks/:taskId', auth, async (req, res) => {
 
     await task.save();
 
-    // Populate createdBy and developerId for response
     const populated = await Task.findById(task._id)
       .populate('createdBy', 'email firstName lastName')
       .populate('developerId', 'email firstName lastName');
@@ -807,19 +801,16 @@ router.patch('/:id/tasks/:taskId', auth, async (req, res) => {
 router.patch('/:id/tasks/:taskId/set-tester', auth, async (req, res) => {
   try {
     const { testerId } = req.body;
-    // Accept null/empty to unassign tester
     const unassign = testerId === null || testerId === '';
 
     const project = await Project.findById(req.params.id);
     if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
 
-    // Verify that the user is Product Owner
     const requesterMember = (project.membres || []).find(m => m.user.toString() === req.user.id.toString());
     if (!requesterMember || requesterMember.job !== 'Product Owner') {
       return res.status(403).json({ error: 'Accès refusé: Product Owner requis' });
     }
 
-    // Find the task by either Mongo _id or numeric taskId
     let task = await Task.findOne({ _id: req.params.taskId, projectId: req.params.id });
     if (!task) {
       const numericId = Number(req.params.taskId);
@@ -850,7 +841,7 @@ router.patch('/:id/tasks/:taskId/set-tester', auth, async (req, res) => {
   }
 });
 
-// Create a Release (Manager or Admin only)
+// Create a Release (Moderator Manager or Admin only)
 router.post('/:id/releases', auth, async (req, res) => {
   try {
     const { name, description = '', date, sprints = [], tasks = [] } = req.body;
@@ -859,12 +850,13 @@ router.post('/:id/releases', auth, async (req, res) => {
     const project = await Project.findById(req.params.id);
     if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
 
-    // Check if requester is Manager or Admin
+    // Check if requester is a Moderator Manager or Admin
     const requesterMember = (project.membres || []).find(m => m.user.toString() === req.user.id.toString());
     const isAdmin = project.adminId.toString() === req.user.id.toString();
     const isManager = requesterMember && requesterMember.job === 'Manager';
+    const isModerator = requesterMember && requesterMember.role === 'Modérateur';
     
-    if (!isAdmin && !isManager) {
+    if (!isAdmin && (!isManager && !isModerator)) {
       return res.status(403).json({ error: 'Accès refusé: Manager ou Admin requis' });
     }
 
@@ -928,7 +920,6 @@ router.patch('/:id/releases/:releaseId', auth, async (req, res) => {
     const project = await Project.findById(req.params.id);
     if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
 
-    // Check permission
     const requesterMember = (project.membres || []).find(m => m.user.toString() === req.user.id.toString());
     const isAdmin = project.adminId.toString() === req.user.id.toString();
     const isManager = requesterMember && requesterMember.job === 'Manager';
@@ -973,6 +964,7 @@ router.patch('/:id/releases/:releaseId', auth, async (req, res) => {
     console.error('Erreur update release:', error);
   }
 });
+
 // Validate a task (Developper assigned only)
 router.patch('/:id/tasks/:taskId/validate', auth, async (req, res) => {
   try {
@@ -983,7 +975,6 @@ router.patch('/:id/tasks/:taskId/validate', auth, async (req, res) => {
     const member = (project.membres || []).find(m => m.user.toString() === req.user.id.toString() && m.job === 'Developper');
     if (!member) return res.status(403).json({ error: 'Accès refusé: Developper requis' });
 
-    // chercher par taskId numérique ou _id
     let task = await Task.findOne({ projectId: project._id, taskId: Number(taskId) });
     if (!task) task = await Task.findOne({ projectId: project._id, _id: taskId });
     if (!task) return res.status(404).json({ error: 'Tâche introuvable' });
@@ -1012,7 +1003,6 @@ router.delete('/:id/releases/:releaseId', auth, async (req, res) => {
     const project = await Project.findById(req.params.id);
     if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
 
-    // Check permission
     const requesterMember = (project.membres || []).find(m => m.user.toString() === req.user.id.toString());
     const isAdmin = project.adminId.toString() === req.user.id.toString();
     const isManager = requesterMember && requesterMember.job === 'Manager';
@@ -1044,12 +1034,10 @@ router.patch('/:id/tasks/:taskId/tested', auth, async (req, res) => {
     const project = await Project.findById(id);
     if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
 
-    // Find task by numeric taskId or _id
     let task = await Task.findOne({ projectId: project._id, taskId: Number(taskId) });
     if (!task) task = await Task.findOne({ projectId: project._id, _id: taskId });
     if (!task) return res.status(404).json({ error: 'Tâche introuvable' });
 
-    // Verify current user is the assigned tester
     if (!task.testerId || task.testerId.toString() !== req.user.id.toString()) {
       return res.status(403).json({ error: 'Accès refusé: vous devez être le testeur assigné' });
     }
@@ -1205,7 +1193,7 @@ router.post('/:id/releases/:releaseId/validate', auth, async (req, res) => {
 // GET documentation by project and category
 router.get('/:id/documentation', auth, async (req, res) => {
   try {
-    const { category } = req.query; // 'user', 'admin', or 'dev'
+    const { category } = req.query;
 
     const project = await Project.findById(req.params.id);
     if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
@@ -1355,35 +1343,31 @@ router.get('/docs/categories', (req, res) => {
     console.error('Erreur get doc categories:', error);
   }
 });
-// Réouvrir une tâche (Modérateur + développeur assigné uniquement)
+
+// Reopen a task (Moderator + assigned developer only)
 router.patch('/:id/tasks/:taskId/reopen', auth, async (req, res) => {
   try {
     const { id, taskId } = req.params;
     const project = await Project.findById(id);
     if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
 
-    // Vérifier rôle Modérateur
     const isMod = (project.membres || []).some(m =>
       m.user.toString() === req.user.id.toString() && ( m.role === 'Modérateur' || m.role === 'Admin' )
     );
     if (!isMod) return res.status(403).json({ error: 'Accès refusé: Modérateur requis' });
 
-    // Chercher tâche
     let task = await Task.findOne({ projectId: project._id, taskId: Number(taskId) });
     if (!task) task = await Task.findOne({ projectId: project._id, _id: taskId });
     if (!task) return res.status(404).json({ error: 'Tâche introuvable' });
 
-    // Vérifier statut actuel
     if (task.status !== 'validated' && task.status !== 'tested') {
       return res.status(400).json({ error: 'Tâche non dans un état fermé (validated)' });
     }
 
-    // Vérifier que l’utilisateur est le développeur assigné
     if (!task.developerId || task.developerId.toString() !== req.user.id.toString()) {
       return res.status(403).json({ error: 'Vous devez être le développeur assigné' });
     }
 
-    // Réouvrir
     task.status = 'open';
     await task.save();
 

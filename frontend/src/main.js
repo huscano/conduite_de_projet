@@ -13,7 +13,7 @@ app.use(pinia);
 
 import { useAuthStore } from './stores/useAuthStore';
 const auth = useAuthStore();
-auth.initialize(); // lit le token depuis localStorage
+auth.initialize(); // read the token from localStorage
 
 app.use(router);
 app.mount('#app');

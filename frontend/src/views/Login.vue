@@ -57,10 +57,8 @@ const onSubmit = async () => {
 	errors.value = [];
 
 	try {
-		// appel du store
 		await auth.login(form.email, form.password);
 
-		// redirection vers la page principale
 		router.push('/projects');
 	} catch (err) {
 		console.error('Login error', err);
@@ -77,7 +75,7 @@ const onSubmit = async () => {
 </script>
 
 <style scoped>
-/* Conteneur principal */
+/* Main container */
 .login-page {
   max-width: 400px;
   margin: 10% auto;
@@ -96,7 +94,7 @@ const onSubmit = async () => {
   font-size: 2rem;
 }
 
-/* Formulaire */
+/* Form */
 .form-group {
   margin-bottom: 20px;
   position: relative;
@@ -126,7 +124,7 @@ input:focus {
   box-shadow: 0 0 0 3px rgba(49,130,206,0.2);
 }
 
-/* Bouton */
+/* Button */
 .btn {
   display: block;
   width: 100%;
@@ -152,7 +150,7 @@ input:focus {
   background: #a0aec0;
 }
 
-/* Erreurs */
+/* Errors */
 .errors {
   margin: 15px 0;
   padding: 12px;
@@ -162,7 +160,7 @@ input:focus {
   font-size: 0.9rem;
 }
 
-/* Lien de création de compte */
+/* Account creation link */
 .muted {
   margin-top: 20px;
   text-align: center;
@@ -181,7 +179,7 @@ input:focus {
   text-decoration: underline;
 }
 
-/* Animation apparence */
+/* Animation appearance */
 .login-page {
   opacity: 0;
   transform: translateY(-20px);
