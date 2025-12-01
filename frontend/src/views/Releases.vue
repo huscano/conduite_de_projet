@@ -1,4 +1,5 @@
 <template>
+  <Navbar />
   <div class="releases-page">
     <div class="header">
       <div class="header-left">
@@ -110,6 +111,7 @@ import { ref, onMounted } from 'vue';
 import axios from 'axios';
 import { useRoute } from 'vue-router';
 import ReleaseForm from '../components/ReleaseForm.vue';
+import Navbar from '../components/Navbar.vue';
 
 const route = useRoute();
 const projectId = route.params.id || null;

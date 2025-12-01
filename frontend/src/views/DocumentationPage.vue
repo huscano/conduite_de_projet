@@ -1,4 +1,5 @@
 <template>
+  <Navbar />
   <div class="docs-page">
     <h1>Documentation Globale</h1>
 
@@ -62,6 +63,7 @@
 <script setup>
 import { ref, onMounted } from 'vue';
 import axios from 'axios';
+import Navbar from '../components/Navbar.vue';
 
 const activeTab = ref('user');
 const categories = ref([
