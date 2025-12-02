@@ -16,9 +16,9 @@
             <option value="status">Statut</option>
             <option value="createdAt">Date</option>
           </select>
-          <button class="btn" @click="toggleSortDir">{{ sortDir === 'asc' ? '↑' : '↓' }}</button>
+          <button class="small-btn" @click="toggleSortDir">{{ sortDir === 'asc' ? '↑' : '↓' }}</button>
         </div>
-        <button class="btn" v-if="isProductOwner || isAdmin" @click="openModal">Nouvelle US</button>
+        <button class="small-btn primary" v-if="isProductOwner || isAdmin" @click="openModal">Nouvelle US</button>
       </div>
     </div>
 
@@ -59,7 +59,7 @@
           <td>{{ formatDate(iss.createdAt) }}</td>
           <td>
             <button class="small-btn details-btn" @click="viewDetails(iss)">Détails</button>
-            <button v-if="canEdit(iss)" class="small-btn edit-btn" @click="editIssue(iss)">Modifier</button>
+            <button v-if="canEdit(iss)" class="small-btn modify-btn" @click="editIssue(iss)">Modifier</button>
             <button v-if="canDelete(iss)" class="small-btn delete-btn" @click="deleteIssue(iss)">Supprimer</button>
           </td>
         </tr>
@@ -172,6 +172,11 @@ const openDetailModal = (issue) => {
 const closeDetailModal = () => {
   showDetailModal.value = false;
   detailIssue.value = null;
+};
+
+// Open details from table action
+const viewDetails = (issue) => {
+  openDetailModal(issue);
 };
 
 const onCreated = async () => {
@@ -346,20 +351,45 @@ onMounted(async () => {
   color: #1a202c;
 }
 
-.btn, .sort-selecter {
+.small-btn {
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: none;
+  cursor: pointer;
+  background: #e2e8f0;
+  transition: background 0.2s;
+  margin-right: 4px;
+  font-size: 0.85rem;
+}
+
+.sort-selecter {
   padding: 6px 20px;
   border-radius: 3px;
   border: 1px solid #cbd5e1;
   margin: 0 5px;
 }
 
-.btn, .small-btn {
+.small-btn {
   cursor: pointer;
   transition: background 0.2s, transform 0.1s;
 }
-.btn:hover, .small-btn:hover {
+.small-btn:hover {
   background-color: #b5b5b5;
 }
+
+.small-btn.primary {
+  background: #2b6cb0;
+  color: #fff;
+}
+.small-btn.primary:hover {
+  background: #1f5a91;
+}
+
+.modify-btn { background:#2b6cb0; color:#fff }
+.modify-btn:hover { background:#1f5a91 }
+
+.delete-btn { background:#e53e3e; color:#fff }
+.delete-btn:hover { background:#c53030 }
 
 .issues-table {
   width: 100%;
@@ -426,13 +456,5 @@ onMounted(async () => {
   background: #dbeafe;
 }
 
-.small-btn {
-  padding: 6px 12px;
-  border-radius: 8px;
-  border: 1px solid transparent;
-  font-size: 0.8rem;
-  font-weight: 500;
-  margin: 0 3px;
-}
 
 </style>

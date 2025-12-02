@@ -7,7 +7,7 @@
         <router-link v-if="projectId" :to="`/projects/${projectId}`" class="btn-link small">← Retour au projet</router-link>
       </div>
       <div class="header-actions">
-        <button class="btn" v-if="isProductOwner || isAdmin" @click="openModal">Nouveau Sprint</button>
+        <button class="small-btn primary" v-if="isProductOwner || isAdmin" @click="openModal">Nouveau Sprint</button>
       </div>
     </div>
 
@@ -46,7 +46,7 @@
           </td>
           <td>
             <button class="small-btn details-btn" @click="viewDetails(s)">Détails</button>
-            <button v-if="canEdit()" class="small-btn edit-btn" @click="editSprint(s)">Modifier</button>
+            <button v-if="canEdit()" class="small-btn modify-btn" @click="editSprint(s)">Modifier</button>
             <button v-if="canDelete()" class="small-btn delete-btn" @click="deleteSprint(s)">Supprimer</button>
           </td>
         </tr>
@@ -249,6 +249,20 @@ onMounted(async () => {
   cursor: pointer;
   transition: background 0.2s;
 }
+
+.small-btn.primary {
+  background: #2b6cb0;
+  color: #fff;
+}
+.small-btn.primary:hover {
+  background: #1f5a91;
+}
+
+.modify-btn { background:#2b6cb0; color:#fff }
+.modify-btn:hover { background:#1f5a91 }
+
+.delete-btn { background:#e53e3e; color:#fff }
+.delete-btn:hover { background:#c53030 }
 
 /* ---------- TABLE ---------- */
 

@@ -18,7 +18,7 @@
           </select>
           <button class="small-btn" @click="toggleSortDir">{{ sortDir === 'asc' ? '↑' : '↓' }}</button>
         </div>
-        <button class="small-btn primary" v-if="isProductOwner || isAdmin" @click="openModal">Nouvelle Tâche</button>
+        <button class="small-btn primary" v-if="isProductOwner || (isAdmin && isProductOwner)" @click="openModal">Nouvelle Tâche</button>
       </div>
     </div>
 
@@ -92,7 +92,7 @@
           </td>
           <!-- testeur -->
           <td>
-            <button v-if="isProductOwner || isAdmin"  class="small-btn" @click="toggleTesterDropdown(t._id || t.taskId)">
+            <button v-if="isProductOwner || (isAdmin && isProductOwner)"  class="small-btn" @click="toggleTesterDropdown(t._id || t.taskId)">
               {{ testerDropdownVisible[t._id || t.taskId] ? 'Fermer' : 'Éditer' }}
             </button>
             <div v-if="testerDropdownVisible[t._id || t.taskId]" class="dropdown">
@@ -114,8 +114,8 @@
           </td>
           <!-- actions -->
           <td>
-            <button class="small-btn modify-btn" v-if="isProductOwner || isAdmin" @click="openEditModal(t)">Modifier</button>
-            <button class="small-btn delete-btn" v-if="isProductOwner || isAdmin" @click="deleteTask(t)">Supprimer</button>
+            <button class="small-btn modify-btn" v-if="isProductOwner || (isAdmin && isProductOwner)" @click="openEditModal(t)">Modifier</button>
+            <button class="small-btn delete-btn" v-if="isProductOwner || (isAdmin && isProductOwner)" @click="deleteTask(t)">Supprimer</button>
             <button
               v-if="isCurrentUserAssigned(t) && (t.status !== 'validated' && t.status !== 'tested')"
               class="small-btn validate-btn"
@@ -161,14 +161,15 @@ const isProductOwner = ref(false);
 const project = ref(null);
 const currentUserId = ref(null);
 const isDeveloper = ref(false);
+const isManager = ref(false);
 const isModerator = ref(false);
-const isAdmin = ref(false); // à définir selon la logique de l'application
+const isAdmin = ref(false);
 const assigningIds = ref({});
 const showEditModal = ref(false);
 const selectedTask = ref(null);
 const developers = ref([]);
 const selectedTester = ref({});
-const testerDropdownVisible = ref({}); // Gère la visibilité des menus déroulants
+const testerDropdownVisible = ref({}); 
 
 // Sorting of tasks (similar to User Stories)
 const sortKey = ref('taskId');
@@ -251,6 +252,9 @@ const fetchProject = async () => {
     }
     isModerator.value = (project.value.membres || []).some(m =>
       m.user._id === currentUserId.value && m.role === 'Modérateur'
+    );
+    isManager.value = (project.value.membres || []).some(m =>
+      m.user._id === currentUserId.value && m.job === 'Manager'
     );
     isDeveloper.value = (project.value.membres || []).some(m =>
       m.user._id === currentUserId.value && m.job === 'Developper'
@@ -506,6 +510,13 @@ const markTested = async (t) => {
   color: #1a202c;
 }
 
+.header-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
 .btn-link.small {
   padding: 6px 12px;
   background: #eef6ff;
@@ -531,6 +542,7 @@ const markTested = async (t) => {
   margin-right: 4px;
   font-size: 0.85rem;
 }
+
 .small-btn:hover {
   background: #cbd5e1;
 }
@@ -541,6 +553,19 @@ const markTested = async (t) => {
 }
 .small-btn.primary:hover {
   background: #1f5a91;
+}
+
+.sort-controls {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.btn, .sort-selecter {
+  padding: 6px 20px;
+  border-radius: 3px;
+  border: 1px solid #cbd5e1;
+  margin: 0 5px;
 }
 
 .modify-btn { background:#2b6cb0; color:#fff }

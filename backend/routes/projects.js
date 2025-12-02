@@ -136,27 +136,22 @@ router.patch('/:id', auth, async (req, res) => {
 
 // helper permissions
 function isAdmin(project, userId) {
-  return project.adminId.toString() === userId.toString();
-}
-function isModerator(project, userId) {
-  return (project.membres || []).some(m =>
-    m.user.toString() === userId.toString() && m.role === 'Modérateur'
-  );
+  const byRole = (project.membres || []).some(m => m.user.toString() === userId.toString() && m.role === 'Admin');
+  return byRole;
 }
 
-// Add a member (admin only)
+// Add a member (Admin only) with role and job
 router.post('/:id/add-member', auth, async (req, res) => {
   try {
-    const { email, role } = req.body;
+    const { email, role, job } = req.body;
     if (!email) return res.status(400).json({ error: "Email du membre requis" });
 
     const project = await Project.findById(req.params.id);
     if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
 
     const requesterIsAdmin = isAdmin(project, req.user.id);
-    const requesterIsModerator = isModerator(project, req.user.id);
-    if (!requesterIsAdmin && !requesterIsModerator) {
-      return res.status(403).json({ error: 'Accès refusé: admin ou modérateur requis' });
+    if (!requesterIsAdmin) {
+      return res.status(403).json({ error: 'Accès refusé: admin requis' });
     }
 
     const userToAdd = await User.findOne({ email });
@@ -169,12 +164,14 @@ router.post('/:id/add-member', auth, async (req, res) => {
     if (already) return res.status(409).json({ error: "Déjà membre" });
 
     const allowedRoles = ['Modérateur', 'Collaborateur'];
+    const allowedJobs = ['Product Owner', 'Developper', 'Manager'];
     let finalRole = 'Collaborateur';
     if (requesterIsAdmin && allowedRoles.includes(role)) {
       finalRole = role;
     }
     // Make sure the moderator can only assign a Collaborator
-    project.membres.push({ user: userToAdd._id, role: finalRole });
+    const finalJob = allowedJobs.includes(job) ? job : undefined;
+    project.membres.push({ user: userToAdd._id, role: finalRole, job: finalJob });
     await project.save();
 
     const populated = await Project.findById(project._id)
@@ -188,11 +185,11 @@ router.post('/:id/add-member', auth, async (req, res) => {
   }
 });
 
-// Change role of a member (Admin only)
+// Change role of a member (Admin only). Admins can set any role including Admin.
 router.patch('/:id/member-role', auth, async (req, res) => {
   try {
     const { memberId, role } = req.body;
-    const allowed = ['Modérateur', 'Collaborateur'];
+    const allowed = ['Admin', 'Modérateur', 'Collaborateur'];
     if (!memberId || !role) return res.status(400).json({ error: 'memberId et role requis' });
     if (!allowed.includes(role)) return res.status(400).json({ error: 'Rôle invalide' });
 
@@ -203,13 +200,28 @@ router.patch('/:id/member-role', auth, async (req, res) => {
       return res.status(403).json({ error: 'Accès refusé: admin requis' });
     }
 
-    // Prevent changing the role of the admin
-    if (memberId.toString() === project.adminId.toString()) {
-      return res.status(400).json({ error: "Impossible de modifier le rôle de l'admin" });
-    }
-
     const member = (project.membres || []).find(m => m.user.toString() === memberId.toString());
     if (!member) return res.status(404).json({ error: 'Membre introuvable' });
+
+    // If the connected user is trying to demote themselves from Admin,
+    // ensure there is at least one other Admin (either project owner or another member)
+    const isSelfDemotion = member.user.toString() === req.user.id.toString();
+    const isDemotingAdmin = member.role === 'Admin' && role !== 'Admin';
+
+    if (isSelfDemotion && isDemotingAdmin) {
+      const otherAdminMembers = (project.membres || []).filter(m =>
+        m.user.toString() !== member.user.toString() && m.role === 'Admin'
+      );
+
+      const ownerIsAnotherAdmin = project.adminId &&
+        project.adminId.toString() !== member.user.toString();
+
+      const hasAtLeastOneOtherAdmin = otherAdminMembers.length > 0 || ownerIsAnotherAdmin;
+
+      if (!hasAtLeastOneOtherAdmin) {
+        return res.status(400).json({ error: 'Impossible de se rétrograder: aucun autre admin présent dans le projet' });
+      }
+    }
 
     member.role = role;
     await project.save();
@@ -225,21 +237,25 @@ router.patch('/:id/member-role', auth, async (req, res) => {
   }
 });
 
-// Define their own job [Product Owner | Developper | Manager]
+// Set a member's job (Admin only). Admin can change anyone's job, including other admins and self.
 router.patch('/:id/set-job', auth, async (req, res) => {
   try {
-    const { job } = req.body;
+    const { memberId, job } = req.body;
     const allowedJobs = ['Product Owner', 'Developper', 'Manager'];
-    if (!job || !allowedJobs.includes(job)) {
-      return res.status(400).json({ error: 'Job invalide. Valeurs: Product Owner | Developper | Manager' });
+    if (!memberId || !job || !allowedJobs.includes(job)) {
+      return res.status(400).json({ error: 'memberId et job requis. Jobs: Product Owner | Developper | Manager' });
     }
 
     const project = await Project.findById(req.params.id);
     if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
 
-    // Make sure the user can only modify their own job
-    const member = (project.membres || []).find(m => m.user.toString() === req.user.id.toString());
-    if (!member) return res.status(403).json({ error: 'Accès refusé: non membre du projet' });
+    // Only project admin can set jobs
+    if (!isAdmin(project, req.user.id)) {
+      return res.status(403).json({ error: 'Accès refusé: admin requis' });
+    }
+
+    const member = (project.membres || []).find(m => m.user.toString() === memberId.toString());
+    if (!member) return res.status(404).json({ error: 'Membre introuvable' });
 
     member.job = job;
     await project.save();
@@ -251,6 +267,36 @@ router.patch('/:id/set-job', auth, async (req, res) => {
     res.json(populated);
   } catch (error) {
     console.error('Erreur set-job:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// Leave a project (non-admin members only)
+router.delete('/:id/leave', auth, async (req, res) => {
+  try {
+    const project = await Project.findById(req.params.id);
+    if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
+
+    // Admins cannot leave the project
+    if (isAdmin(project, req.user.id)) {
+      return res.status(403).json({ error: 'Un admin ne peut pas quitter le projet' });
+    }
+
+    const beforeLen = (project.membres || []).length;
+    project.membres = (project.membres || []).filter(m => m.user.toString() !== req.user.id.toString());
+    if (beforeLen === project.membres.length) {
+      return res.status(404).json({ error: 'Vous ne faites pas partie de ce projet' });
+    }
+
+    await project.save();
+
+    const populated = await Project.findById(project._id)
+      .populate('adminId', 'nom prenom email')
+      .populate('membres.user', 'nom prenom email');
+
+    res.json({ message: 'Vous avez quitté le projet', project: populated });
+  } catch (error) {
+    console.error('Erreur leave project:', error);
     res.status(500).json({ error: 'Erreur serveur' });
   }
 });
@@ -465,7 +511,7 @@ router.delete('/:id/sprints/:sprintId', auth, async (req, res) => {
   }
 });
 
-// Delete a member (admin only)
+// Delete a member (Admin only)
 router.delete('/:id/remove-member/:userId', auth, async (req, res) => {
   try {
     const { id, userId } = req.params;
@@ -473,10 +519,8 @@ router.delete('/:id/remove-member/:userId', auth, async (req, res) => {
     if (!project) return res.status(404).json({ error: 'Projet non trouvé' });
 
     const requesterIsAdmin = isAdmin(project, req.user.id);
-    const requesterIsModerator = isModerator(project, req.user.id);
-
-    if (!requesterIsAdmin && !requesterIsModerator) {
-      return res.status(403).json({ error: 'Accès refusé: admin ou modérateur requis' });
+    if (!requesterIsAdmin) {
+      return res.status(403).json({ error: 'Accès refusé: admin requis' });
     }
 
     if (userId.toString() === project.adminId.toString()) {

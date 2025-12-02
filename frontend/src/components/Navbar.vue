@@ -54,13 +54,13 @@ const initials = computed(() => {
 
 
 <style scoped>
-/* Navbar principale */
+/* Main Navbar */
 .navbar {
   display: flex;
   justify-content: space-between;
   align-items: center;
   padding: 20px 24px;
-  background-color: rgba(0,0,0,0.5); /* bleu foncé élégant */
+  background-color: rgba(0,0,0,0.5);
   box-shadow: 0 4px 12px rgba(0,0,0,0.1);
 }
 
@@ -75,13 +75,13 @@ const initials = computed(() => {
   font-size: 1.5rem;
   margin-left: 50px;
   font-weight: 700;
-  color: rgba(255, 255, 255, 0.9); /* Couleur du logo */
+  color: rgba(255, 255, 255, 0.9); 
 }
 .logo:hover {
   cursor: pointer;
 }
 
-/* Bouton Mes projets */
+/* Projects Button */
 .projects-btn {
   background: linear-gradient(90deg, #3182ce, #63b3ed);
   color: #fff;
@@ -97,7 +97,7 @@ const initials = computed(() => {
   box-shadow: 0 8px 20px rgba(49,130,206,0.3);
 }
 
-/* Bouton Déconnexion */
+/* Logout Button */
 .logout-btn {
   background: linear-gradient(90deg, #d64545, #e74c3c);
   color: #fff;
@@ -113,7 +113,7 @@ const initials = computed(() => {
   box-shadow: 0 6px 18px rgba(220,50,50,0.4);
 }
 
-/* Lien Se connecter */
+/* Login Link */
 .login-link {
   color: #333;
   text-decoration: none;
@@ -127,7 +127,7 @@ const initials = computed(() => {
   background: rgba(255,255,255,0.2);
 }
 
-/* Infos utilisateur */
+/* User Info */
 .user-info {
   display: flex;
   align-items: center;

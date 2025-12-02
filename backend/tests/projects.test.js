@@ -166,9 +166,10 @@ describe("Projects API", () => {
     it("creates a sprint (product owner required) - create only", async () => {
       const p = await request(app).post("/api/projects").set("Authorization", `Bearer ${token}`).send({ name: "SpP", description: "s" });
       const projectId = p.body._id;
+      const adminMemberId = p.body.adminId._id;
 
-      // set admin as Product Owner
-      const set = await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ job: "Product Owner" });
+      // set admin as Product Owner (admin-only)
+      const set = await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ memberId: adminMemberId, job: "Product Owner" });
       expect(set.status).to.equal(200);
 
       // create sprint
@@ -180,7 +181,8 @@ describe("Projects API", () => {
     it("updates a sprint (unit: update only)", async () => {
       const p = await request(app).post("/api/projects").set("Authorization", `Bearer ${token}`).send({ name: "SpUp", description: "s" });
       const projectId = p.body._id;
-      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ job: "Product Owner" });
+      const adminMemberId = p.body.adminId._id;
+      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ memberId: adminMemberId, job: "Product Owner" });
 
       const sp = await request(app).post(`/api/projects/${projectId}/sprints`).set("Authorization", `Bearer ${token}`).send({ name: "SUp", description: "d" });
       const sprintId = sp.body.sprintId;
@@ -194,7 +196,8 @@ describe("Projects API", () => {
     it("deletes a sprint (unit: delete only)", async () => {
       const p = await request(app).post("/api/projects").set("Authorization", `Bearer ${token}`).send({ name: "SpDel", description: "s" });
       const projectId = p.body._id;
-      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ job: "Product Owner" });
+      const adminMemberId = p.body.adminId._id;
+      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ memberId: adminMemberId, job: "Product Owner" });
 
       const sp = await request(app).post(`/api/projects/${projectId}/sprints`).set("Authorization", `Bearer ${token}`).send({ name: "SDel", description: "d" });
       const sprintId = sp.body.sprintId;
@@ -206,7 +209,8 @@ describe("Projects API", () => {
     it("creates a user story (unit: create US only)", async () => {
       const p = await request(app).post("/api/projects").set("Authorization", `Bearer ${token}`).send({ name: "USProj", description: "u" });
       const projectId = p.body._id;
-      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ job: "Product Owner" });
+      const adminMemberId = p.body.adminId._id;
+      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ memberId: adminMemberId, job: "Product Owner" });
 
       const us = await request(app).post(`/api/projects/${projectId}/issues`).set("Authorization", `Bearer ${token}`).send({ title: "NewUS", description: "d" });
       expect(us.status).to.equal(201);
@@ -216,7 +220,8 @@ describe("Projects API", () => {
     it("rejects creating duplicate user story title (unit)", async () => {
       const p = await request(app).post("/api/projects").set("Authorization", `Bearer ${token}`).send({ name: "USDupProj", description: "u" });
       const projectId = p.body._id;
-      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ job: "Product Owner" });
+      const adminMemberId = p.body.adminId._id;
+      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ memberId: adminMemberId, job: "Product Owner" });
 
       const us1 = await request(app).post(`/api/projects/${projectId}/issues`).set("Authorization", `Bearer ${token}`).send({ title: "DupUS" });
       expect(us1.status).to.equal(201);
@@ -229,7 +234,8 @@ describe("Projects API", () => {
     it("creates a task (unit: create task only)", async () => {
       const p = await request(app).post("/api/projects").set("Authorization", `Bearer ${token}`).send({ name: "TCreate", description: "t" });
       const projectId = p.body._id;
-      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ job: "Product Owner" });
+      const adminMemberId = p.body.adminId._id;
+      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ memberId: adminMemberId, job: "Product Owner" });
       const us = await request(app).post(`/api/projects/${projectId}/issues`).set("Authorization", `Bearer ${token}`).send({ title: "USTask" });
       const issueId = us.body.issueId;
 
@@ -241,7 +247,8 @@ describe("Projects API", () => {
     it("updates a task (unit: update only)", async () => {
       const p = await request(app).post("/api/projects").set("Authorization", `Bearer ${token}`).send({ name: "TUp", description: "t" });
       const projectId = p.body._id;
-      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ job: "Product Owner" });
+      const adminMemberId = p.body.adminId._id;
+      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ memberId: adminMemberId, job: "Product Owner" });
       const us = await request(app).post(`/api/projects/${projectId}/issues`).set("Authorization", `Bearer ${token}`).send({ title: "USTaskUp" });
       const issueId = us.body.issueId;
       const t = await request(app).post(`/api/projects/${projectId}/tasks`).set("Authorization", `Bearer ${token}`).send({ title: "TaskUp", userStoryId: issueId });
@@ -255,7 +262,8 @@ describe("Projects API", () => {
     it("deletes a task (unit: delete only)", async () => {
       const p = await request(app).post("/api/projects").set("Authorization", `Bearer ${token}`).send({ name: "TDel", description: "t" });
       const projectId = p.body._id;
-      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ job: "Product Owner" });
+      const adminMemberId = p.body.adminId._id;
+      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ memberId: adminMemberId, job: "Product Owner" });
       const us = await request(app).post(`/api/projects/${projectId}/issues`).set("Authorization", `Bearer ${token}`).send({ title: "USTaskDel" });
       const issueId = us.body.issueId;
       const t = await request(app).post(`/api/projects/${projectId}/tasks`).set("Authorization", `Bearer ${token}`).send({ title: "TaskDel", userStoryId: issueId });
@@ -281,9 +289,10 @@ describe("Projects API", () => {
       const taskId = t.body.taskId;
 
       // admin adds dev as member
-      await request(app).post(`/api/projects/${projectId}/add-member`).set("Authorization", `Bearer ${token}`).send({ email: 'dev2@test.com', role: 'Collaborateur' });
-      // dev sets job to Developper
-      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${devToken}`).send({ job: 'Developper' });
+      const addRes = await request(app).post(`/api/projects/${projectId}/add-member`).set("Authorization", `Bearer ${token}`).send({ email: 'dev2@test.com', role: 'Collaborateur' });
+      const devMemberId = addRes.body.membres.find(m => m.user.email === 'dev2@test.com').user._id;
+      // admin sets dev job to Developper
+      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ memberId: devMemberId, job: 'Developper' });
 
       // assign
       const assign = await request(app).patch(`/api/projects/${projectId}/tasks/${taskId}/assign`).set("Authorization", `Bearer ${devToken}`).send();
@@ -306,8 +315,9 @@ describe("Projects API", () => {
       const projectId = p.body._id;
 
       // add manager as member and set job
-      await request(app).post(`/api/projects/${projectId}/add-member`).set("Authorization", `Bearer ${token}`).send({ email: 'mgr2@test.com', role: 'Collaborateur' });
-      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${mgrToken}`).send({ job: 'Manager' });
+      const addRes = await request(app).post(`/api/projects/${projectId}/add-member`).set("Authorization", `Bearer ${token}`).send({ email: 'mgr2@test.com', role: 'Collaborateur' });
+      const mgrMemberId = addRes.body.membres.find(m => m.user.email === 'mgr2@test.com').user._id;
+      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ memberId: mgrMemberId, job: 'Manager' });
 
       // create release
       const rel = await request(app).post(`/api/projects/${projectId}/releases`).set("Authorization", `Bearer ${mgrToken}`).send({ name: 'RelUnit1', description: 'd' });
@@ -332,7 +342,8 @@ describe("Projects API", () => {
     it("updates a project as Product Owner", async () => {
       const p = await request(app).post("/api/projects").set("Authorization", `Bearer ${token}`).send({ name: "UpdateProj", description: "orig" });
       const projectId = p.body._id;
-      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ job: 'Product Owner' });
+      const adminMemberId = p.body.adminId._id;
+      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ memberId: adminMemberId, job: 'Product Owner' });
 
       const upd = await request(app).patch(`/api/projects/${projectId}`).set("Authorization", `Bearer ${token}`).send({ name: "UpdatedProjName", description: "updated desc" });
       expect(upd.status).to.equal(200);
@@ -472,8 +483,9 @@ describe("Projects API", () => {
 
       const p = await request(app).post("/api/projects").set("Authorization", `Bearer ${token}`).send({ name: "RelList", description: "d" });
       const projectId = p.body._id;
-      await request(app).post(`/api/projects/${projectId}/add-member`).set("Authorization", `Bearer ${token}`).send({ email: 'mgr3@test.com', role: 'Collaborateur' });
-      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${mgrToken}`).send({ job: 'Manager' });
+      const addRes3 = await request(app).post(`/api/projects/${projectId}/add-member`).set("Authorization", `Bearer ${token}`).send({ email: 'mgr3@test.com', role: 'Collaborateur' });
+      const mgr3MemberId = addRes3.body.membres.find(m => m.user.email === 'mgr3@test.com').user._id;
+      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ memberId: mgr3MemberId, job: 'Manager' });
 
       await request(app).post(`/api/projects/${projectId}/releases`).set("Authorization", `Bearer ${mgrToken}`).send({ name: 'R1', description: 'd' });
       await request(app).post(`/api/projects/${projectId}/releases`).set("Authorization", `Bearer ${mgrToken}`).send({ name: 'R2', description: 'd' });
@@ -490,8 +502,9 @@ describe("Projects API", () => {
 
       const p = await request(app).post("/api/projects").set("Authorization", `Bearer ${token}`).send({ name: "RelUpdate", description: "d" });
       const projectId = p.body._id;
-      await request(app).post(`/api/projects/${projectId}/add-member`).set("Authorization", `Bearer ${token}`).send({ email: 'mgr4@test.com', role: 'Collaborateur' });
-      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${mgrToken}`).send({ job: 'Manager' });
+      const addRes4 = await request(app).post(`/api/projects/${projectId}/add-member`).set("Authorization", `Bearer ${token}`).send({ email: 'mgr4@test.com', role: 'Collaborateur' });
+      const mgr4MemberId = addRes4.body.membres.find(m => m.user.email === 'mgr4@test.com').user._id;
+      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ memberId: mgr4MemberId, job: 'Manager' });
 
       const rel = await request(app).post(`/api/projects/${projectId}/releases`).set("Authorization", `Bearer ${mgrToken}`).send({ name: 'RelUpd', description: 'd' });
       const releaseId = rel.body.releaseId;
@@ -509,8 +522,9 @@ describe("Projects API", () => {
 
       const p = await request(app).post("/api/projects").set("Authorization", `Bearer ${token}`).send({ name: "RelValidate", description: "d" });
       const projectId = p.body._id;
-      await request(app).post(`/api/projects/${projectId}/add-member`).set("Authorization", `Bearer ${token}`).send({ email: 'mgr5@test.com', role: 'Collaborateur' });
-      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${mgrToken}`).send({ job: 'Manager' });
+      const addRes5 = await request(app).post(`/api/projects/${projectId}/add-member`).set("Authorization", `Bearer ${token}`).send({ email: 'mgr5@test.com', role: 'Collaborateur' });
+      const mgr5MemberId = addRes5.body.membres.find(m => m.user.email === 'mgr5@test.com').user._id;
+      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ memberId: mgr5MemberId, job: 'Manager' });
 
       const rel = await request(app).post(`/api/projects/${projectId}/releases`).set("Authorization", `Bearer ${mgrToken}`).send({ name: 'RelVal', description: 'd' });
       const releaseId = rel.body.releaseId;
@@ -528,8 +542,9 @@ describe("Projects API", () => {
 
       const p = await request(app).post("/api/projects").set("Authorization", `Bearer ${token}`).send({ name: "DocProj", description: "d" });
       const projectId = p.body._id;
-      await request(app).post(`/api/projects/${projectId}/add-member`).set("Authorization", `Bearer ${token}`).send({ email: 'mgr6@test.com', role: 'Collaborateur' });
-      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${mgrToken}`).send({ job: 'Manager' });
+      const addRes6 = await request(app).post(`/api/projects/${projectId}/add-member`).set("Authorization", `Bearer ${token}`).send({ email: 'mgr6@test.com', role: 'Collaborateur' });
+      const mgr6MemberId = addRes6.body.membres.find(m => m.user.email === 'mgr6@test.com').user._id;
+      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ memberId: mgr6MemberId, job: 'Manager' });
 
       const rel = await request(app).post(`/api/projects/${projectId}/releases`).set("Authorization", `Bearer ${mgrToken}`).send({ name: 'RelDoc', description: 'd' });
       const releaseId = rel.body.releaseId;
@@ -552,8 +567,9 @@ describe("Projects API", () => {
 
       const p = await request(app).post("/api/projects").set("Authorization", `Bearer ${token}`).send({ name: "DocUpdate", description: "d" });
       const projectId = p.body._id;
-      await request(app).post(`/api/projects/${projectId}/add-member`).set("Authorization", `Bearer ${token}`).send({ email: 'mgr7@test.com', role: 'Collaborateur' });
-      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${mgrToken}`).send({ job: 'Manager' });
+      const addRes7 = await request(app).post(`/api/projects/${projectId}/add-member`).set("Authorization", `Bearer ${token}`).send({ email: 'mgr7@test.com', role: 'Collaborateur' });
+      const mgr7MemberId = addRes7.body.membres.find(m => m.user.email === 'mgr7@test.com').user._id;
+      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ memberId: mgr7MemberId, job: 'Manager' });
 
       const rel = await request(app).post(`/api/projects/${projectId}/releases`).set("Authorization", `Bearer ${mgrToken}`).send({ name: 'RelDocUpd', description: 'd' });
       const releaseId = rel.body.releaseId;
@@ -574,8 +590,9 @@ describe("Projects API", () => {
 
       const p = await request(app).post("/api/projects").set("Authorization", `Bearer ${token}`).send({ name: "DocDelete", description: "d" });
       const projectId = p.body._id;
-      await request(app).post(`/api/projects/${projectId}/add-member`).set("Authorization", `Bearer ${token}`).send({ email: 'mgr8@test.com', role: 'Collaborateur' });
-      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${mgrToken}`).send({ job: 'Manager' });
+      const addRes8 = await request(app).post(`/api/projects/${projectId}/add-member`).set("Authorization", `Bearer ${token}`).send({ email: 'mgr8@test.com', role: 'Collaborateur' });
+      const mgr8MemberId = addRes8.body.membres.find(m => m.user.email === 'mgr8@test.com').user._id;
+      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ memberId: mgr8MemberId, job: 'Manager' });
 
       const rel = await request(app).post(`/api/projects/${projectId}/releases`).set("Authorization", `Bearer ${mgrToken}`).send({ name: 'RelDocDel', description: 'd' });
       const releaseId = rel.body.releaseId;
