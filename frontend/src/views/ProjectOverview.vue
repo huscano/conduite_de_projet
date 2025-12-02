@@ -72,6 +72,12 @@
       <option value="Collaborateur">Collaborateur</option>
       <option value="Modérateur" :disabled="isModeratorOnly">Modérateur</option>
     </select>
+    <select v-model="newMemberJob" :disabled="addLoading">
+      <option value="" disabled>Choisir métier</option>
+      <option value="Product Owner">Product Owner</option>
+      <option value="Developper">Developper</option>
+      <option value="Manager">Manager</option>
+    </select>
     <button type="submit" :disabled="addLoading">
       {{ addLoading ? 'Ajout...' : 'Ajouter' }}
     </button>
@@ -79,25 +85,28 @@
 
   <p v-if="memberError" class="member-error">{{ memberError }}</p>
 
+  <!-- Recherche membre -->
+  <div class="search-row">
+    <input class="search-input" v-model="memberSearchQuery" placeholder="Rechercher par nom, email, rôle, métier..." />
+  </div>
+
   <!-- List scrollable of members -->
   <div class="members-list">
     <ul>
-      <li v-for="m in project.membres" :key="m.user._id" class="member-row">
+      <li v-for="m in filteredMembers" :key="m.user._id" class="member-row">
         <div class="info">
           <strong>{{ m.user.nom || m.user.email }}</strong>
           <span class="email">{{ m.user.email }}</span>
           <span class="role">Rôle: {{ m.role }}</span>
           <span class="job" v-if="m.job">Métier: {{ m.job }}</span>
 
-          <div v-if="isAdmin && m.user._id !== project.adminId._id" class="inline-edit">
+          <div v-if="isAdmin" class="inline-edit">
             <select :value="m.role" @change="updateRole(m.user._id, $event.target.value)" class="selecter">
               <option value="Collaborateur">Collaborateur</option>
               <option value="Modérateur">Modérateur</option>
+              <option value="Admin">Admin</option>
             </select>
-          </div>
-
-          <div v-if="m.user._id === currentUserId" class="inline-edit">
-            <select :value="m.job || ''" @change="setJob($event.target.value)" class="selecter">
+            <select :value="m.job || ''" @change="updateJob(m.user._id, $event.target.value)" class="selecter">
               <option value="" disabled>Choisir métier</option>
               <option value="Product Owner">Product Owner</option>
               <option value="Developper">Developper</option>
@@ -106,14 +115,21 @@
           </div>
         </div>
 
-        <button
-          v-if="canManageMembers && m.user._id !== project.adminId._id"
-          class="remove-btn"
-          @click="removeMember(m.user._id)"
-          :disabled="removeLoadingId === m.user._id"
-        >
-          {{ removeLoadingId === m.user._id ? 'Suppression...' : 'Supprimer' }}
-        </button>
+        <div class="row-actions">
+          <button
+            v-if="isAdmin && m.user._id !== project.adminId._id"
+            class="remove-btn"
+            @click="removeMember(m.user._id)"
+            :disabled="removeLoadingId === m.user._id"
+          >
+            {{ removeLoadingId === m.user._id ? 'Suppression...' : 'Supprimer' }}
+          </button>
+          <button
+            v-if="m.user._id === currentUserId && !isAdmin"
+            class="btn small"
+            @click="leaveProject"
+          >Quitter</button>
+        </div>
       </li>
     </ul>
   </div>
@@ -283,11 +299,12 @@ const onReleaseUpdated = () => {
 
 const newMemberEmail = ref('');
 const newMemberRole = ref('Collaborateur');
+const newMemberJob = ref('');
 const addLoading = ref(false);
 const memberError = ref('');
 const removeLoadingId = ref(null);
 const roleUpdating = ref(null);
-const jobUpdating = ref(false);
+const memberSearchQuery = ref('');
 
 const tokenPayload = (() => {
   const token = localStorage.getItem('token');
@@ -313,10 +330,13 @@ const load = async () => {
   }
 };
 
-const isAdmin = computed(() => project.value?.adminId?._id === currentUserId);
+const isAdmin = computed(() => {
+  const byRole = (project.value?.membres || []).some(m => m.user._id === currentUserId && m.role === 'Admin');
+  return byRole;
+});
 const isModerator = computed(() => (project.value?.membres || []).some(m => m.user._id === currentUserId && m.role === 'Modérateur'));
-const isModeratorOnly = computed(() => isModerator.value && !isAdmin.value);
-const canManageMembers = computed(() => isAdmin.value || isModerator.value);
+const isModeratorOnly = computed(() => false);
+const canManageMembers = computed(() => isAdmin.value);
 const isProductOwner = computed(() => (project.value?.membres || []).some(m => m.user._id === currentUserId && m.job === 'Product Owner'));
 const canEditProject = computed(() => isProductOwner.value || isAdmin.value);
 
@@ -355,11 +375,12 @@ const addMember = async () => {
   memberError.value = '';
   try {
     await axios.post(`${API_URL}/api/projects/${route.params.id}/add-member`, 
-      { email: newMemberEmail.value.trim(), role: newMemberRole.value }, 
+      { email: newMemberEmail.value.trim(), role: newMemberRole.value, job: newMemberJob.value || undefined }, 
       { headers: getAuthHeaders() }
     );
     newMemberEmail.value = '';
     newMemberRole.value = 'Collaborateur';
+    newMemberJob.value = '';
     await load();
   } catch (err) {
     memberError.value = err.response?.data?.error || 'Erreur ajout membre.';
@@ -387,16 +408,46 @@ const updateRole = async (memberId, role) => {
   } finally { roleUpdating.value = null; }
 };
 
-const setJob = async (job) => {
-  if (!job) return;
-  jobUpdating.value = true;
+const updateJob = async (memberId, job) => {
+  if (!isAdmin.value || !job) return;
   try {
-    await axios.patch(`${API_URL}/api/projects/${route.params.id}/set-job`, { job }, { headers: getAuthHeaders() });
+    await axios.patch(`${API_URL}/api/projects/${route.params.id}/set-job`, { memberId, job }, { headers: getAuthHeaders() });
     await load();
   } catch (err) {
     memberError.value = err.response?.data?.error || 'Erreur mise à jour métier.';
-  } finally { jobUpdating.value = false; }
+  }
 };
+
+const leaveProject = async () => {
+  try {
+    await axios.delete(`${API_URL}/api/projects/${route.params.id}/leave`, { headers: getAuthHeaders() });
+    // Redirect to my projects after leaving
+    window.location.href = '/';
+  } catch (err) {
+    memberError.value = err.response?.data?.error || 'Erreur lors de la sortie du projet.';
+  }
+};
+
+const filteredMembers = computed(() => {
+  const q = (memberSearchQuery.value || '').toLowerCase().trim();
+  let list = project.value?.membres || [];
+  // Place current user first
+  list = [...list].sort((a, b) => {
+    const aid = a.user?._id;
+    const bid = b.user?._id;
+    if (aid === currentUserId) return -1;
+    if (bid === currentUserId) return 1;
+    return 0;
+  });
+  if (!q) return list;
+  return list.filter(m => {
+    const name = (m.user.nom || '').toLowerCase();
+    const email = (m.user.email || '').toLowerCase();
+    const role = (m.role || '').toLowerCase();
+    const job = (m.job || '').toLowerCase();
+    return name.includes(q) || email.includes(q) || role.includes(q) || job.includes(q);
+  });
+});
 
 onMounted(load);
 
@@ -580,6 +631,19 @@ section {
   border: 1px solid #e2e8f0;
   border-radius: 12px;
   background: #f9f9f9;
+}
+
+.row-actions { display:flex; gap:8px; align-items:center; }
+
+.search-row {
+  display: flex;
+  margin: 8px 0;
+}
+.search-input {
+  flex: 1;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e0;
 }
 
 .members-list::-webkit-scrollbar {

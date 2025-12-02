@@ -9,7 +9,7 @@ dotenv.config();
 
 export async function createApp() {
   if (process.env.NODE_ENV !== "test") {
-    await connectDB(); // utilisation du MONGO_URI réel seulement en dev/prod
+    await connectDB();
   }
 
 
@@ -32,7 +32,7 @@ export async function createApp() {
   return app;
 }
 
-// Start only if called normally (pas en test)
+// Start only if called normally (not during tests)
 if (process.env.NODE_ENV !== "test") {
   createApp().then(app => {
     const PORT = process.env.PORT || 3000;
