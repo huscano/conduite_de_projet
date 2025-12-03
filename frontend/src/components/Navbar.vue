@@ -1,7 +1,7 @@
 <template>
   <nav class="navbar">
     <div class="nav-left">
-        <a class="logo" @click="goToProjects">Jira Du Pauvre</a>
+        <a class="logo" @click="goToProjects">Gira</a>
     </div>
 
     <div class="nav-right">
