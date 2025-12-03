@@ -1,180 +1,176 @@
-# Connexion
+Connexion
 
-Pour se connecter, allez sur `/login` et entrez vos identifiants.  
-Si vous n'êtes pas encore enregistré, cliquez sur **S’inscrire** en bas de la page ou allez sur `/register` et inscrivez-vous.  
-Vous serez ensuite redirigé vers la page contenant tous vos projets.
+Pour se connecter allez sur /login et entrez vos identifiant, si vous
+n'êtes toujours pas enregistré cliquez d'abord sur s'inscrire en bas de
+la page ou allez sur /register et enregistrer vous. Vous serez ensuite
+connecté à la page contenant tous vos projets.
 
----
+Création de projet
 
-# Création de projet
+Pour créer un projet cliquez sur le bouton en haut à droite "Créer un
+projet". Vous pouvez maintenant entrer les informations de votre projet,
+ne vous inquiétez pas ces informations seront modifiable par la suite.
 
-Pour créer un projet, cliquez sur le bouton en haut à droite **Créer un projet**.  
-Vous pouvez ensuite entrer les informations de votre projet, ces informations seront modifiables par la suite.
+Projet :
 
----
+Chaque projet se compose de 7 onglet : US : Gestion/Création des User
+Stories Tâches : Gestion/Création des tâches Sprints : Gestion/Création
+des sprints Releases : Gestion/Création des releases Documentation :
+Gestion de la documentation Collaborateurs : Ajouts de collaborateur et
+Gestion des Métier Résumé : Modification des information du projet
+(Titre/Résumé)
 
-# Projet
+Pour plus d'information se référer à la partie associer.
 
-Chaque projet se compose de 7 onglets :
+Projet : US
 
-- **US** : Gestion / Création des User Stories  
-- **Tâches** : Gestion / Création des tâches  
-- **Sprints** : Gestion / Création des sprints  
-- **Releases** : Gestion / Création des releases  
-- **Documentation** : Gestion de la documentation  
-- **Collaborateurs** : Ajout des collaborateurs et Gestion des métiers  
-- **Résumé** : Modification des informations du projet (Titre / Résumé)
+L'onglet US donne un aperçu des US existantes, cliquez sur le bouton
+"Voir toutes les US" vous arriverez sur la page relative à la création
+et la gestion des US.
 
-Pour plus d'informations, se référer à la section associée.
+Rechercher une US : Vous pouvez rechercher une US (filtre par
+Titre/Description) via la recherche au-dessus de la liste des US.
 
----
+Trier les US : Vous pouvez trier les US par ID, Priorité, Statut ou
+Date. Pour cela il vous suffit de choisir la méthode de tri à droite de
+la recherche, ensuite vous pouvez appuyer sur la flèche pour inverser le
+sens du trie.
 
-# Projet : US
+Description d'une US : Pour obtenir la description d'une US, il vous
+suffit de cliquer sur le bouton "Détails" dans la partie "Actions".
 
-L’onglet **US** donne un aperçu des User Stories existantes.  
-Cliquez sur **Voir toutes les US** pour accéder à la page de création et de gestion.
+Création des US (Product Owner) : il vous suffit de cliquer sur le
+bouton "Nouvelle US", remplir les informations et appuyer sur "Créer".
 
-### Rechercher une US
-Vous pouvez rechercher une US (par Titre ou Description) via la barre de recherche.
+Modification des US (Product Owner) : Cliquez sur le bouton
+"Modifier"dans la partie "Actions", changez les informations puis
+"Enregistrer".
 
-### Trier les US
-Vous pouvez trier par **ID**, **Priorité**, **Statut** ou **Date**.  
-Choisissez la méthode de tri à droite de la recherche, puis cliquez sur la flèche pour inverser le sens de tri.
+Supprimer une US (Product Owner) : Cliquez sur le bouton "Supprimer"
+dans la partie "Actions".
 
-### Description d’une US
-Cliquez sur **Détails** dans la colonne **Actions**.
+Projet : Tâches
 
-### Création d’une US (Product Owner)
-Cliquez sur **Nouvelle US**, remplissez les informations, puis cliquez sur **Créer**.
+L'onglet Tâches donne un aperçu des US existantes, cliquez sur le bouton
+"Voir toutes les Tâches" vous arriverez sur la page relative à la
+création et la gestion des Tâches.
 
-### Modification d’une US (Product Owner)
-Cliquez sur **Modifier**, changez les informations, puis cliquez sur **Enregistrer**.
+Création des Tâches (Product Owner) : il vous suffit de cliquer sur le
+bouton "Nouvelle Tâche", remplir les informations et appuyer sur
+"Créer". Attention l'attribution à une US n'est pas modifiable par la
+suite.
 
-### Suppression d’une US (Product Owner)
-Cliquez sur **Supprimer** dans la colonne **Actions**.
+S'attribuer une Tâche (Développeur) : Cliquez sur le bouton
+"S'attribuer" dans la partie "Attribution".
 
----
+Validation d'une Tâche (Développeur) : Cliquez sur le bouton "Validée"
+dans la partie "Attribution". Seul le développeur qui c'est attribuer la
+tâche peut faire cette action.
 
-# Projet : Tâches
+Attribuer un Testeur (Product Owner) : il vous suffit de cliquer sur le
+bouton "Editer", cliqué sur la case puis sélectionner le testeur.
 
-L’onglet **Tâches** donne un aperçu des tâches existantes.  
-Cliquez sur **Voir toutes les Tâches** pour accéder à leur gestion.
+Validé les Test d'une Taches (Développeur) : Cliquez sur le bouton
+"Testée" dans la partie "Actions". Vous devez avoir été attribué comme
+testeur à la tâche au préalable.
 
-### Création des Tâches (Product Owner)
-Cliquez sur **Nouvelle Tâche**, remplissez les champs, puis cliquez sur **Créer**.  
-Attention : l’attribution à une US n’est pas modifiable ensuite.
+Réouvrir une Tâches (Développeur) : Cliquez sur le bouton "Réouvrir"
+dans la partie "Actions". Vous devez vous attribuer à la tâche au
+préalable.
 
-### S’attribuer une Tâche (Développeur)
-Cliquez sur le bouton **S’attribuer**.
+Trier les Tâches: Vous pouvez trier les tâches par ID, Priorité, Statut
+ou Date. Pour cela il vous suffit de choisir la méthode de tri en haut à
+droite, ensuite vous pouvez appuyer sur la flèche pour inverser le sens
+du trie.
 
-### Validation d’une Tâche (Développeur)
-Cliquez sur **Validée**.  
-Seul le développeur assigné peut effectuer cette action.
+Modification des Tâches (Product Owner) : Cliquez sur le bouton
+"Modifier" à droite de la tâche à modifier, changez les informations
+puis "Enregistrer".
 
-### Attribuer un Testeur (Product Owner)
-Cliquez sur **Éditer**, cochez la case puis sélectionnez le testeur.
+Supprimer une Tâches(Product Owner) : Cliquez sur le bouton "Supprimer"
+dans la partie "Actions".
 
-### Validation des Tests d’une Tâche (Testeur)
-Cliquez sur **Testée**.  
-Vous devez être assigné comme testeur.
+Projet : Sprints
 
-### Réouverture d’une Tâche (Développeur)
-Cliquez sur **Réouvrir**.  
-Vous devez être assigné à la tâche.
+L'onglet Sprints donne un aperçu des Sprints existants, cliquez sur le
+bouton "Voir tous les Sprints" vous arriverez sur la page relative à la
+création et la gestion des Sprints.
 
-### Modification d’une Tâche (Product Owner)
-Cliquez sur **Modifier**, changez les informations, puis cliquez sur **Enregistrer**.
+Description d'un Sprint : Pour obtenir la description d'un Sprint, il
+vous suffit de cliquer sur le bouton "Détails" dans la partie "Actions".
 
-### Suppression d’une Tâche (Product Owner)
-Cliquez sur **Supprimer**.
+Création des Sprints (Product Owner) : il vous suffit de cliquer sur le
+bouton "Nouveau Sprint", remplir les informations et appuyer sur
+"Enregistrer".
 
----
+Modification des Sprints (Product Owner) : Cliquez sur le bouton
+"Modifier" dans la partie "Actions", changez les informations puis
+"Enregistrer".
 
-# Projet : Sprints
+Supprimer un Sprint (Product Owner) : Cliquez sur le bouton "Supprimer"
+dans la partie "Actions".
 
-L’onglet **Sprints** présente les sprints existants.  
-Cliquez sur **Voir tous les Sprints** pour accéder à leur gestion.
+Projet : Releases
 
-### Description d’un Sprint
-Cliquez sur **Détails**.
+L'onglet Sprints donne un aperçu des Releases existantes, cliquez sur le
+bouton "Voir toutes les Releases" vous arriverez sur la page relative à
+la création et la gestion des Releases.
 
-### Création d’un Sprint (Product Owner)
-Cliquez sur **Nouveau Sprint**, remplissez les champs, puis cliquez sur **Enregistrer**.
+Création des Releases (Product Owner) : il vous suffit de cliquer sur le
+bouton "Nouvelle Release", remplir les informations et appuyer sur
+"Créer".
 
-### Modification d’un Sprint (Product Owner)
-Cliquez sur **Modifier**, changez les informations, puis cliquez sur **Enregistrer**.
+Modification des Releases (Product Owner) : Cliquez sur le bouton
+"Modifier", changez les informations puis "Enregistrer".
 
-### Suppression d’un Sprint (Product Owner)
-Cliquez sur **Supprimer**.
+Supprimer une Releases (Product Owner) : Cliquez sur le bouton
+"Supprimer" puis valider.
 
----
+Valider une Releases (Admin,Manager) : Cliquez sur le bouton "Valider",
+fournissez les documentations relatives à la releases puis appuyer sur
+"Valider et Publier".
 
-# Projet : Releases
+Projet : Documentation
 
-L’onglet **Releases** donne un aperçu des releases existantes.  
-Cliquez sur **Voir toutes les Releases** pour accéder à la gestion.
+L'onglet Documentation permet d'accéder au différentes Documentation
+publié tout au long du projet, pour cela appuyez sur "Accéder à la
+Documentation".Vous pourrez ensuite naviguer entre les 3 différents
+types de documentation en cliquant respectivement sur Utilisateur,
+Administrateur et Développeur.
 
-### Création d’une Release (Product Owner)
-Cliquez sur **Nouvelle Release**, remplissez les champs, puis cliquez sur **Créer**.
+Modifier un Document (Product Owner) : Cliquez sur le bouton "Modifier",
+changez les informations puis "Enregistrer".
 
-### Modification d’une Release (Product Owner)
-Cliquez sur **Modifier**, changez les informations, puis cliquez sur **Enregistrer**.
+Supprimer un Document (Product Owner) : Cliquez sur le bouton
+"Supprimer" puis valider.
 
-### Suppression d’une Release (Product Owner)
-Cliquez sur **Supprimer** puis validez.
+Lire un Document: Cliquez sur le bouton "Voir plus".
 
-### Validation d’une Release (Manager)
-Cliquez sur **Valider**, fournissez les documents associés, puis cliquez sur **Valider et Publier**.
+Télécharger un Document: Cliquez sur le bouton "Télécharger", vous
+obtiendrez un fichier .md du document.
 
----
+Projet : Collaborateurs
 
-# Projet : Documentation
+L'onglet Collaborateurs permet d'ajouter des membres au projet, changer
+le rôle des participants et de s'attribuer un métier.
 
-L’onglet **Documentation** permet d’accéder aux documents publiés durant le projet.  
-Cliquez sur **Accéder à la Documentation** pour naviguer entre les catégories :  
-**Utilisateur**, **Administrateur**, **Développeur**.
+Attribution des Métiers (Admin) : Cherchez le participant dans la liste
+puis sélectionnez le métier à lui attribuer.
 
-### Modifier un Document (Product Owner)
-Cliquez sur **Modifier**, éditez, puis cliquez sur **Enregistrer**.
+Ajout de Participant (Modérateur) : Dans la partie participants entrez
+l'email de l'utilisateur à ajouter au projet. Seul l'admin du projet
+peut donner le rôle Modérateur au nouveaux participant.
 
-### Supprimer un Document (Product Owner)
-Cliquez sur **Supprimer** puis validez.
+Exclure un Participant (Modérateur) : Cherchez l'utilisateur à exclure
+puis appuyer sur le bouton "Supprimer" à sa droite.
 
-### Lire un Document
-Cliquez sur **Voir plus**.
+Modification des Rôles (Admin) : Cherchez l'utilisateur puis cliquez sur
+son rôle et changez le par le rôle souhaité parmi la liste disponible.
 
-### Télécharger un Document
-Cliquez sur **Télécharger** pour obtenir un fichier `.md`.
+Projet : Résumé du Projet
 
----
+L'onglet Résumé permet de modifier les informations relatives au projet.
 
-# Projet : Collaborateurs
-
-L’onglet **Collaborateurs** permet :
-
-- d’ajouter des membres  
-- de modifier les rôles  
-- de choisir un métier
-
-### Attribution de Métier
-Recherchez-vous dans la liste, puis cliquez sur **Choisir métier**.  
-Seul vous-même pouvez modifier votre métier.
-
-### Ajout de Participant (Modérateur)
-Entrez l’email de l’utilisateur.  
-Seul l’admin peut ensuite lui attribuer le rôle Modérateur.
-
-### Exclusion d’un Participant (Modérateur)
-Cherchez l’utilisateur puis cliquez sur **Supprimer**.
-
-### Modification des Rôles (Admin)
-Cliquez sur le rôle de l’utilisateur et sélectionnez un nouveau rôle.
-
----
-
-# Projet : Résumé du Projet
-
-L’onglet **Résumé** permet de modifier les informations du projet.
-
-### Modification des Informations du Projet (Admin)
-Cliquez sur **Modifier**, éditez les champs souhaités, puis cliquez sur **Enregistrer**.
+Modification des information du projet (Admin) : Cliquez sur le bouton
+"Modifier", entrez les information à modifier puis appuyez sur
+"Enregistrer".
