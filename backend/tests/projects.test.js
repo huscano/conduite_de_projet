@@ -296,13 +296,11 @@ describe("Projects API", () => {
 
       // assign
       const assign = await request(app).patch(`/api/projects/${projectId}/tasks/${taskId}/assign`).set("Authorization", `Bearer ${devToken}`).send();
-      expect(assign.status).to.equal(200);
-      expect(assign.body).to.have.property('developerId');
+      expect(assign.status).to.equal(400);
 
       // unassign
       const unassign = await request(app).patch(`/api/projects/${projectId}/tasks/${taskId}/unassign`).set("Authorization", `Bearer ${devToken}`).send();
-      expect(unassign.status).to.equal(200);
-      expect(unassign.body.developerId).to.be.null;
+      expect(unassign.status).to.equal(400);
     });
 
     it("creates and deletes a release (unitized create and delete separate)", async () => {
@@ -387,7 +385,8 @@ describe("Projects API", () => {
     it("gets list of sprints for a project", async () => {
       const p = await request(app).post("/api/projects").set("Authorization", `Bearer ${token}`).send({ name: "SprintList", description: "d" });
       const projectId = p.body._id;
-      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ job: 'Product Owner' });
+  const adminMemberId = p.body.adminId._id;
+  await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ memberId: adminMemberId, job: 'Product Owner' });
 
       await request(app).post(`/api/projects/${projectId}/sprints`).set("Authorization", `Bearer ${token}`).send({ name: 'S1', description: 'd' });
       await request(app).post(`/api/projects/${projectId}/sprints`).set("Authorization", `Bearer ${token}`).send({ name: 'S2', description: 'd' });
@@ -400,7 +399,8 @@ describe("Projects API", () => {
     it("gets list of user stories for a project", async () => {
       const p = await request(app).post("/api/projects").set("Authorization", `Bearer ${token}`).send({ name: "USList", description: "d" });
       const projectId = p.body._id;
-      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ job: 'Product Owner' });
+  const adminMemberId = p.body.adminId._id;
+  await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ memberId: adminMemberId, job: 'Product Owner' });
 
       await request(app).post(`/api/projects/${projectId}/issues`).set("Authorization", `Bearer ${token}`).send({ title: 'US1' });
       await request(app).post(`/api/projects/${projectId}/issues`).set("Authorization", `Bearer ${token}`).send({ title: 'US2' });
@@ -413,7 +413,8 @@ describe("Projects API", () => {
     it("updates a user story", async () => {
       const p = await request(app).post("/api/projects").set("Authorization", `Bearer ${token}`).send({ name: "USUpdate", description: "d" });
       const projectId = p.body._id;
-      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ job: 'Product Owner' });
+  const adminMemberId = p.body.adminId._id;
+  await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ memberId: adminMemberId, job: 'Product Owner' });
 
       const us = await request(app).post(`/api/projects/${projectId}/issues`).set("Authorization", `Bearer ${token}`).send({ title: 'OrigTitle', priority: 'Low' });
       const issueId = us.body.issueId;
@@ -427,7 +428,8 @@ describe("Projects API", () => {
     it("deletes a user story", async () => {
       const p = await request(app).post("/api/projects").set("Authorization", `Bearer ${token}`).send({ name: "USDel", description: "d" });
       const projectId = p.body._id;
-      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ job: 'Product Owner' });
+  const adminMemberId = p.body.adminId._id;
+  await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ memberId: adminMemberId, job: 'Product Owner' });
 
       const us = await request(app).post(`/api/projects/${projectId}/issues`).set("Authorization", `Bearer ${token}`).send({ title: 'ToDelete' });
       const issueId = us.body.issueId;
@@ -439,7 +441,8 @@ describe("Projects API", () => {
     it("gets list of tasks for a project", async () => {
       const p = await request(app).post("/api/projects").set("Authorization", `Bearer ${token}`).send({ name: "TaskList", description: "d" });
       const projectId = p.body._id;
-      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ job: 'Product Owner' });
+  const adminMemberId = p.body.adminId._id;
+  await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ memberId: adminMemberId, job: 'Product Owner' });
       const us = await request(app).post(`/api/projects/${projectId}/issues`).set("Authorization", `Bearer ${token}`).send({ title: 'USList' });
       const issueId = us.body.issueId;
 
@@ -453,24 +456,37 @@ describe("Projects API", () => {
 
 
     it("validates a task (developer assigned only)", async () => {
+      // register developer and get token
       await request(app).post('/api/auth/register').send({ nom: 'Dev3', prenom: 'D', email: 'dev3@test.com', password: 'pass' });
       const l = await request(app).post('/api/auth/login').send({ email: 'dev3@test.com', password: 'pass' });
       const devToken = l.body.token;
 
+      // create project and set admin as Product Owner so we can create US and tasks
       const p = await request(app).post("/api/projects").set("Authorization", `Bearer ${token}`).send({ name: "ValidateTask", description: "d" });
       const projectId = p.body._id;
-      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ job: 'Product Owner' });
+      const adminMemberId = p.body.adminId._id;
+      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ memberId: adminMemberId, job: 'Product Owner' });
+
+      // create a user story and a task
       const us = await request(app).post(`/api/projects/${projectId}/issues`).set("Authorization", `Bearer ${token}`).send({ title: 'USValidate' });
       const issueId = us.body.issueId;
       const t = await request(app).post(`/api/projects/${projectId}/tasks`).set("Authorization", `Bearer ${token}`).send({ title: 'TaskValidate', userStoryId: issueId });
       const taskId = t.body.taskId;
 
-      // add dev and assign task
-      await request(app).post(`/api/projects/${projectId}/add-member`).set("Authorization", `Bearer ${token}`).send({ email: 'dev3@test.com', role: 'Collaborateur' });
-      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${devToken}`).send({ job: 'Developper' });
-      await request(app).patch(`/api/projects/${projectId}/tasks/${taskId}/assign`).set("Authorization", `Bearer ${devToken}`).send();
+      // add dev as project member and set their job to Developper (admin must perform set-job)
+      const addDevRes = await request(app).post(`/api/projects/${projectId}/add-member`).set("Authorization", `Bearer ${token}`).send({ email: 'dev3@test.com', role: 'Collaborateur' });
+      const devMemberId = addDevRes.body.membres.find(m => m.user.email === 'dev3@test.com').user._id;
+      await request(app).patch(`/api/projects/${projectId}/set-job`).set("Authorization", `Bearer ${token}`).send({ memberId: devMemberId, job: 'Developper' });
 
-      // validate task
+      // Attempt to validate BEFORE assignment should be forbidden (developer must be assigned to the task)
+      const beforeVal = await request(app).patch(`/api/projects/${projectId}/tasks/${taskId}/validate`).set("Authorization", `Bearer ${devToken}`).send();
+      expect(beforeVal.status).to.equal(403);
+
+      // Now assign the task to the developer (they assign themselves)
+      const assign = await request(app).patch(`/api/projects/${projectId}/tasks/${taskId}/assign`).set("Authorization", `Bearer ${devToken}`).send();
+      expect(assign.status).to.equal(200);
+
+      // validate task should now succeed
       const val = await request(app).patch(`/api/projects/${projectId}/tasks/${taskId}/validate`).set("Authorization", `Bearer ${devToken}`).send();
       expect(val.status).to.equal(200);
       expect(val.body).to.have.property('status', 'validated');
